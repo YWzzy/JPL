@@ -1,0 +1,63 @@
+{
+  "图例": {
+    "地形": [
+      240,
+      80,
+      60
+    ],
+    "草花": [
+      65,
+      200,
+      75
+    ],
+    "冠叶": [
+      185,
+      65,
+      200
+    ],
+    "树干": [
+      180,
+      115,
+      35
+    ],
+    "石": [
+      120,
+      135,
+      165
+    ],
+    "水": [
+      55,
+      130,
+      230
+    ],
+    "岸土": [
+      215,
+      180,
+      70
+    ],
+    "其他": [
+      0,
+      0,
+      0
+    ]
+  },
+  "映射": {
+    "MAT_M2_Bark": "树干",
+    "MAT_M2_CrownCore": "冠叶",
+    "MAT_M2_CrownLeaf": "冠叶",
+    "MAT_M2_ShootWood": "树干",
+    "MAT_M2_ShrubPetal": "冠叶",
+    "MAT_Sky_Cloud": "其他",
+    "MAT_Terrain_Core": "地形",
+    "MAT_Terrain_Outer": "地形",
+    "MAT_Veg_Carpet": "草花",
+    "MAT_Veg_MeadowLeaf": "草花",
+    "MAT_Veg_Pebbles": "石",
+    "MAT_Veg_Rock": "石",
+    "MAT_Veg_Soil": "岸土",
+    "MAT_Veg_WaterEdge": "水",
+    "MAT_Water_River": "水",
+    "MAT_Water_Sea": "水",
+    "Material": "其他"
+  }
+}

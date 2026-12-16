@@ -1,0 +1,1181 @@
+{
+  "输入指纹": "d061778b08c97369cfd0bc7ea7fa87c14b0c4baa9321e99d5d30ef8d7285abce",
+  "输入图像": {
+    "TEX_SeaDepth_Core": {
+      "尺寸": [
+        2048,
+        2048
+      ],
+      "已打包": true,
+      "色彩空间": "Non-Color"
+    },
+    "TEX_SeaDepth_Outer": {
+      "尺寸": [
+        1024,
+        1024
+      ],
+      "已打包": true,
+      "色彩空间": "Non-Color"
+    },
+    "TEX_Terrain_Core": {
+      "尺寸": [
+        2048,
+        2048
+      ],
+      "已打包": true,
+      "色彩空间": "sRGB"
+    },
+    "TEX_Terrain_Outer": {
+      "尺寸": [
+        1024,
+        1024
+      ],
+      "已打包": true,
+      "色彩空间": "sRGB"
+    },
+    "TEX_Veg_Bark_brk.png": {
+      "尺寸": [
+        512,
+        1024
+      ],
+      "已打包": true,
+      "色彩空间": "Non-Color"
+    },
+    "TEX_Veg_Bark_col.png": {
+      "尺寸": [
+        512,
+        1024
+      ],
+      "已打包": true,
+      "色彩空间": "sRGB"
+    },
+    "TEX_Veg_Rock_brk.png": {
+      "尺寸": [
+        768,
+        768
+      ],
+      "已打包": true,
+      "色彩空间": "Non-Color"
+    },
+    "TEX_Veg_Rock_col.png": {
+      "尺寸": [
+        768,
+        768
+      ],
+      "已打包": true,
+      "色彩空间": "sRGB"
+    },
+    "TEX_Veg_Soil_brk.png": {
+      "尺寸": [
+        2048,
+        1024
+      ],
+      "已打包": true,
+      "色彩空间": "Non-Color"
+    },
+    "TEX_Veg_Soil_col.png": {
+      "尺寸": [
+        2048,
+        1024
+      ],
+      "已打包": true,
+      "色彩空间": "sRGB"
+    },
+    "TEX_Veg_WaterEdge.png": {
+      "尺寸": [
+        512,
+        512
+      ],
+      "已打包": true,
+      "色彩空间": "Non-Color"
+    }
+  },
+  "成图耗时": {
+    "BankDetail": 1.217,
+    "RiverLow": 0.699,
+    "BankReverse": 0.682,
+    "BankDetailShift": 0.797,
+    "SeaBack": 0.635,
+    "TexTrunk": 0.827,
+    "TexStone": 0.691
+  },
+  "真实物体名": {
+    "VEG_Scatter_Carpet": [
+      "MESH",
+      [],
+      [
+        "世界点 · 活动相机淡出"
+      ]
+    ],
+    "VEG_Scatter_Clump": [
+      "MESH",
+      [],
+      [
+        "世界点 · 活动相机淡出"
+      ]
+    ],
+    "VEG_Scatter_Far": [
+      "MESH",
+      [],
+      [
+        "世界点 · 活动相机淡出"
+      ]
+    ],
+    "VEG_HeroStone_A": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_01_Sedge": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_02_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_03_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_04_Sedge": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_05_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_06_Fine": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_07_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_08_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_09_Fine": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_10_Flower": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_11_Flower": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_12_Flower": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_13_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_14_Sedge": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_15_Fine": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_16_Blade": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Hero_Meadow_17_Fine": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_MainTrunk": [
+      "MESH",
+      [
+        "MAT_M2_Bark"
+      ],
+      []
+    ],
+    "VEG_MainCanopy_DarkCore": [
+      "MESH",
+      [
+        "MAT_M2_CrownCore"
+      ],
+      []
+    ],
+    "VEG_MainCanopy_Leaves": [
+      "MESH",
+      [],
+      [
+        "VegScatter"
+      ]
+    ],
+    "VEG_S1_Branches": [
+      "MESH",
+      [
+        "MAT_M2_Bark"
+      ],
+      []
+    ],
+    "VEG_S1_DarkCore": [
+      "MESH",
+      [
+        "MAT_M2_CrownCore"
+      ],
+      []
+    ],
+    "VEG_S1_Leaves": [
+      "MESH",
+      [],
+      [
+        "VegScatter"
+      ]
+    ],
+    "VEG_S2_Branches": [
+      "MESH",
+      [
+        "MAT_M2_Bark"
+      ],
+      []
+    ],
+    "VEG_S2_DarkCore": [
+      "MESH",
+      [
+        "MAT_M2_CrownCore"
+      ],
+      []
+    ],
+    "VEG_S2_Leaves": [
+      "MESH",
+      [],
+      [
+        "VegScatter"
+      ]
+    ],
+    "VEG_S2_Flowers": [
+      "MESH",
+      [
+        "MAT_M2_ShrubPetal"
+      ],
+      []
+    ],
+    "VEG_S3_Branches": [
+      "MESH",
+      [
+        "MAT_M2_Bark"
+      ],
+      []
+    ],
+    "VEG_S3_DarkCore": [
+      "MESH",
+      [
+        "MAT_M2_CrownCore"
+      ],
+      []
+    ],
+    "VEG_S3_Leaves": [
+      "MESH",
+      [],
+      [
+        "VegScatter"
+      ]
+    ],
+    "VEG_BankSoil_SW01": [
+      "MESH",
+      [
+        "MAT_Veg_Soil"
+      ],
+      []
+    ],
+    "VEG_BankSoil_SW02": [
+      "MESH",
+      [
+        "MAT_Veg_Soil"
+      ],
+      []
+    ],
+    "VEG_BankSoil_SW03": [
+      "MESH",
+      [
+        "MAT_Veg_Soil"
+      ],
+      []
+    ],
+    "VEG_BankSoil_NE04": [
+      "MESH",
+      [
+        "MAT_Veg_Soil"
+      ],
+      []
+    ],
+    "VEG_BankSoil_NE05": [
+      "MESH",
+      [
+        "MAT_Veg_Soil"
+      ],
+      []
+    ],
+    "VEG_BankSoil_NE06": [
+      "MESH",
+      [
+        "MAT_Veg_Soil"
+      ],
+      []
+    ],
+    "VEG_BankBoulder_02": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankBoulder_03": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankBoulder_04": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankBoulder_05": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankBoulder_06": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_01": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_02": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_03": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_04": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_05": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_06": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_07": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_08": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_09": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_10": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_11": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_12": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_13": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_14": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_15": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_16": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_17": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_BankSlab_18": [
+      "MESH",
+      [
+        "MAT_Veg_Rock"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_01": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_02": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_03": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_04": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_05": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_06": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_07": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_08": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_09": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_10": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_11": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_12": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_13": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_14": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_15": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_16": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_17": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_18": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_19": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_20": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_21": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_22": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_23": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_24": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_25": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_26": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_27": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_28": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_29": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_30": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_31": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_32": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_33": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_34": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_35": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_36": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_37": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_38": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_39": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_40": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_41": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_42": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_43": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_44": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_45": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_46": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_47": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_48": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_49": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_50": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_51": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_52": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_53": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_54": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_55": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_56": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_57": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_58": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_59": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_60": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_61": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_62": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_63": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_64": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_65": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_PebbleCluster_66": [
+      "MESH",
+      [
+        "MAT_Veg_Pebbles"
+      ],
+      []
+    ],
+    "VEG_WaterEdge_01": [
+      "MESH",
+      [
+        "MAT_Veg_WaterEdge"
+      ],
+      []
+    ],
+    "VEG_WaterEdge_02": [
+      "MESH",
+      [
+        "MAT_Veg_WaterEdge"
+      ],
+      []
+    ],
+    "VEG_Proto_Carpet_00": [
+      "MESH",
+      [
+        "MAT_Veg_Carpet"
+      ],
+      []
+    ],
+    "VEG_Proto_Carpet_01": [
+      "MESH",
+      [
+        "MAT_Veg_Carpet"
+      ],
+      []
+    ],
+    "VEG_Proto_Carpet_02": [
+      "MESH",
+      [
+        "MAT_Veg_Carpet"
+      ],
+      []
+    ],
+    "VEG_Proto_Carpet_03": [
+      "MESH",
+      [
+        "MAT_Veg_Carpet"
+      ],
+      []
+    ],
+    "VEG_Proto_Carpet_04": [
+      "MESH",
+      [
+        "MAT_Veg_Carpet"
+      ],
+      []
+    ],
+    "VEG_Proto_Carpet_05": [
+      "MESH",
+      [
+        "MAT_Veg_Carpet"
+      ],
+      []
+    ],
+    "VEG_Proto_Blade_00": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Blade_01": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Sedge_00": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Sedge_01": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Fine_00": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Fine_01": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Flower_00": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Flower_01": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Flower_02": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Flower_03": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Far_00": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Far_01": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ],
+    "VEG_Proto_Far_02": [
+      "MESH",
+      [
+        "MAT_Veg_MeadowLeaf"
+      ],
+      []
+    ]
+  },
+  "材质": {
+    "MAT_M2_Bark": [
+      "TEX_Veg_Bark_col.png",
+      "TEX_Veg_Bark_brk.png"
+    ],
+    "MAT_M2_CrownCore": [],
+    "MAT_M2_CrownLeaf": [],
+    "MAT_M2_ShootWood": [],
+    "MAT_M2_ShrubPetal": [],
+    "MAT_Veg_Carpet": [
+      "TEX_Terrain_Core"
+    ],
+    "MAT_Veg_MeadowLeaf": [],
+    "MAT_Veg_Pebbles": [],
+    "MAT_Veg_Rock": [
+      "TEX_Veg_Rock_col.png",
+      "TEX_Veg_Rock_brk.png"
+    ],
+    "MAT_Veg_Soil": [
+      "TEX_Veg_Soil_col.png",
+      "TEX_Veg_Soil_brk.png",
+      "TEX_Terrain_Core"
+    ],
+    "MAT_Veg_WaterEdge": [
+      "TEX_Veg_WaterEdge.png"
+    ]
+  }
+}

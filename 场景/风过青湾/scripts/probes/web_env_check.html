@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>风过青湾 · 浏览器环境自检</title>
+<style>
+  body { margin: 0; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; background: #f4f5f2; color: #1d2a22; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 24px; }
+  canvas { width: 100%; aspect-ratio: 16 / 9; display: block; background: #9ccfe6; border-radius: 6px; }
+  table { border-collapse: collapse; margin-top: 12px; width: 100%; }
+  td, th { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid #d9ddd6; font-variant-numeric: tabular-nums; }
+  small { color: #5d6b61; }
+</style>
+</head>
+<body>
+<main>
+  <h3>浏览器环境自检（技术验证页，不是场景预览）</h3>
+  <small>检查 WebGL2 能力，并用“草毯量级”的实例做一次裸绘制测速：每个实例是 12 个三角的草簇，只有最简单的着色，没有阴影。数字只说明这个面板的绘制余量，不代表成品帧率。</small>
+  <canvas id="c" width="1600" height="900"></canvas>
+  <table id="t"><tr><th>项目</th><th>结果</th></tr></table>
+</main>
+<script>
+(async () => {
+  const out = { ok: false, info: {}, bench: [] };
+  window.__result = out;
+  const row = (k, v) => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${k}</td><td>${v}</td>`; document.getElementById('t').appendChild(tr); };
+  const cv = document.getElementById('c');
+  const gl = cv.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+  if (!gl) { row('WebGL2', '不可用'); out.done = true; return; }
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  out.info = {
+    version: gl.getParameter(gl.VERSION),
+    glsl: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+    renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    maxVertexAttribs: gl.getParameter(gl.MAX_VERTEX_ATTRIBS),
+    floatColorBuffer: !!gl.getExtension('EXT_color_buffer_float'),
+    anisotropy: (() => { const e = gl.getExtension('EXT_texture_filter_anisotropic'); return e ? gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0; })(),
+    dpr: window.devicePixelRatio, visibility: document.visibilityState,
+  };
+  for (const [k, v] of Object.entries(out.info)) row(k, v);
+
+  const vs = `#version 300 es
+  layout(location=0) in vec3 p; layout(location=1) in vec4 inst; layout(location=2) in vec3 tint;
+  uniform mat4 vp; uniform vec3 eye; out vec3 col;
+  void main() {
+    float c = cos(inst.z), s = sin(inst.z);
+    vec3 w = vec3(inst.x + (p.x * c - p.y * s) * inst.w, inst.y + (p.x * s + p.y * c) * inst.w, p.z * inst.w);
+    float keep = clamp((60.0 - distance(w.xy, eye.xy)) / 30.0, 0.0, 1.0);          // 与方案一致的 30→60 m 淡出
+    w.z *= mix(0.0, 1.0, keep);
+    col = tint * mix(vec3(0.66, 0.76, 0.72), vec3(1.12, 1.13, 0.88), p.z / 0.22) * vec3(0.33, 0.6, 0.22);
+    gl_Position = vp * vec4(w, 1.0);
+  }`;
+  const fs = `#version 300 es
+  precision mediump float; in vec3 col; out vec4 o; void main() { o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0); }`;
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  gl.useProgram(pr);
+
+  // 一簇草：6 片叶，每片 2 个三角
+  const tuft = [];
+  for (let k = 0; k < 6; k++) {
+    const az = (k / 6) * 6.283 + 0.4, h = 0.12 + 0.1 * ((k * 37) % 10) / 10, w = 0.03, lean = 0.08;
+    const cx = Math.cos(az), sy = Math.sin(az), px = -sy * w, py = cx * w, tx = cx * lean, ty = sy * lean;
+    tuft.push(-px, -py, 0, 0, 0, 0.01, tx, ty, h, px, py, 0, tx, ty, h, 0, 0, 0.01);
+  }
+  const perspective = (fovy, a, n, f) => { const t = 1 / Math.tan(fovy / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; };
+  const lookAt = (e, c, u) => {
+    const z = norm(sub(e, c)), x = norm(cross(u, z)), y = cross(z, x);
+    return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1];
+  };
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
+  const mul = (a, b) => { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; };
+
+  const run = (count) => new Promise((resolve) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tuft), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const data = new Float32Array(count * 7);
+    let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < count; i++) {
+      data.set([(rnd() - 0.5) * 60, rnd() * 80, 0.66 + (rnd() - 0.5) * 0.7, 0.85 + rnd() * 0.5, 0.8 + rnd() * 0.4, 0.9 + rnd() * 0.2, 0.8 + rnd() * 0.4], i * 7);
+    }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(2, 1);
+    const eye = [0, -6, 1.8];
+    const vp = mul(perspective(0.744, cv.width / cv.height, 0.1, 500), lookAt(eye, [0, 30, 0.5], [0, 0, 1]));
+    gl.uniformMatrix4fv(gl.getUniformLocation(pr, 'vp'), false, new Float32Array(vp));
+    gl.uniform3fv(gl.getUniformLocation(pr, 'eye'), eye);
+    gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST);
+    const times = []; let last = 0, n = 0;
+    const frame = (t) => {
+      gl.clearColor(0.61, 0.81, 0.9, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, tuft.length / 3, count);
+      if (last) times.push(t - last);
+      last = t;
+      if (++n < 90) requestAnimationFrame(frame);
+      else {
+        const px = new Uint8Array(4); gl.readPixels(cv.width / 2, cv.height / 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // 强制完成并确认真的画出了东西
+        times.sort((a, b) => a - b);
+        resolve({ instances: count, triangles: count * tuft.length / 9, medianMs: +times[times.length >> 1].toFixed(2), p90Ms: +times[Math.floor(times.length * 0.9)].toFixed(2), samplePixel: Array.from(px) });
+      }
+    };
+    requestAnimationFrame(frame);
+  });
+  for (const c of [60000, 120000, 240000]) {
+    const r = await run(c);
+    out.bench.push(r);
+    row(`${r.instances.toLocaleString()} 簇 / ${(r.triangles / 1e6).toFixed(2)} M 三角`, `帧间隔中位 ${r.medianMs} ms，P90 ${r.p90Ms} ms`);
+  }
+  out.ok = true; out.done = true;
+  document.title = '自检完成';
+})().catch((e) => { window.__result = { ok: false, done: true, error: String(e) }; document.title = '自检出错'; });
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+{
+  "version": "M2-art-inputs-v1",
+  "provenance": "本项目原创固定种子的方向性笔触；未将参考图像素用作纹理",
+  "unit": "m",
+  "display_transform": "Blender Standard / display sRGB",
+  "input_status": "技术试做素材，不等于 M2 成品",
+  "files": [
+    {
+      "file": "可用贴图/TEX_Veg_Bark_col.png",
+      "usage": "树皮，无定向投光",
+      "load": "sRGB",
+      "sample_channel": "RGB",
+      "dimensions": [
+        512,
+        1024
+      ],
+      "physical_tile_m": [
+        1.6,
+        3.2
+      ],
+      "orientation": "U 绕干、V 沿主干或各自主枝",
+      "tiling": "U、V 可平铺",
+      "sha256": "4a3d990a7499a8b236cafa907d91d60d18002a1b6a3c0f3c034339abcfb76b06"
+    },
+    {
+      "file": "可用贴图/TEX_Veg_Bark_brk.png",
+      "usage": "同步笔触明暗分界；0.5 中性，非投影、非高度图",
+      "load": "Non-Color",
+      "sample_channel": "R",
+      "dimensions": [
+        512,
+        1024
+      ],
+      "physical_tile_m": [
+        1.6,
+        3.2
+      ],
+      "orientation": "U 绕干、V 沿主干或各自主枝",
+      "tiling": "U、V 可平铺",
+      "sha256": "0a87118ba20ed7297778cc4405c639d9737b4be604ac7b5bdca0d8aeb101a338"
+    },
+    {
+      "file": "可用贴图/TEX_Veg_Rock_col.png",
+      "usage": "岸石，中性固有色",
+      "load": "sRGB",
+      "sample_channel": "RGB",
+      "dimensions": [
+        768,
+        768
+      ],
+      "physical_tile_m": [
+        1.2,
+        1.2
+      ],
+      "orientation": "U 沿石材长轴（或等效物体空间三向投影）",
+      "tiling": "U、V 可平铺",
+      "sha256": "45e08ba1f117d575e25c707b283d7342a027d94f0740a184642ccfe0d643e516"
+    },
+    {
+      "file": "可用贴图/TEX_Veg_Rock_brk.png",
+      "usage": "同步笔触明暗分界；0.5 中性，非投影、非高度图",
+      "load": "Non-Color",
+      "sample_channel": "R",
+      "dimensions": [
+        768,
+        768
+      ],
+      "physical_tile_m": [
+        1.2,
+        1.2
+      ],
+      "orientation": "U 沿石材长轴（或等效物体空间三向投影）",
+      "tiling": "U、V 可平铺",
+      "sha256": "580eed58abd6df63f6375cb86487bb4da11b468f34e3ce64ef979eb9d526629d"
+    },
+    {
+      "file": "可用贴图/TEX_Veg_Soil_col.png",
+      "usage": "岸土，不含水线黑带",
+      "load": "sRGB",
+      "sample_channel": "RGB",
+      "dimensions": [
+        2048,
+        1024
+      ],
+      "physical_tile_m": [
+        4.0,
+        2.0
+      ],
+      "orientation": "U 顺岸、V 沿岸坎截面",
+      "tiling": "U、V 可平铺",
+      "sha256": "4d6133f9abbd823e1f303785e31e61d9cd6bc0dbdac3e2ff1be93c5dd336080e"
+    },
+    {
+      "file": "可用贴图/TEX_Veg_Soil_brk.png",
+      "usage": "同步笔触明暗分界；0.5 中性，非投影、非高度图",
+      "load": "Non-Color",
+      "sample_channel": "R",
+      "dimensions": [
+        2048,
+        1024
+      ],
+      "physical_tile_m": [
+        4.0,
+        2.0
+      ],
+      "orientation": "U 顺岸、V 沿岸坎截面",
+      "tiling": "U、V 可平铺",
+      "sha256": "88b4ffd4e2f626549064792346232e76a87e12c2c9c721c5f988c3506f1be1fc"
+    },
+    {
+      "file": "可用贴图/TEX_Veg_WaterEdge.png",
+      "usage": "R 为覆盖权重，白=影响强、黑=无影响；材质另控总强度",
+      "load": "Non-Color",
+      "sample_channel": "R",
+      "dimensions": [
+        512,
+        512
+      ],
+      "physical_tile_m": [
+        4.0,
+        4.0
+      ],
+      "orientation": "U 沿岸、V=0 靠岸→V=1 向水；PNG 上缘为水端",
+      "tiling": "仅 U 周期；V 不重复",
+      "sha256": "9cda171a172e375488a6497edbf8b99d680cbb694abaa3122d78c0995d305453"
+    }
+  ]
+}
