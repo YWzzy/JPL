@@ -1,0 +1,46 @@
+场景/风过青湾/网页预览/public/plants.js
+  s_83fdebb2274f10::t_c6e8947d24b217 129-130
+场景/风过青湾/网页预览/public/flora.js
+  s_83fdebb2274f10::t_c6e8947d24b217 60-421
+场景/风过青湾/网页预览/public/fly.js
+  s_83fdebb2274f10::t_09abc6252dfa40 32
+  s_83fdebb2274f10::t_c6e8947d24b217 54-60
+场景/风过青湾/scripts/build_m1_world.py
+  s_83fdebb2274f10::t_37f041b9cdbd0d 1-752
+场景/风过青湾/scripts/build_m2_bank_veg.py
+  s_83fdebb2274f10::t_185645f1d84fe5 1-832
+场景/风过青湾/scripts/probes/m2_probe_carpet_canopy.py
+  s_83fdebb2274f10::t_98d8d2a9473d47 1-298
+场景/风过青湾/scripts/probes/m2_probe_gltf_export.py
+  s_83fdebb2274f10::t_857654c3db2e5f 1-57
+场景/风过青湾/scripts/probes/m2_probe_textures.py
+  s_83fdebb2274f10::t_740f844f2bce46 1-456
+场景/风过青湾/scripts/windbay_world.py
+  s_83fdebb2274f10::t_c3449fc1fe6095 1-498
+场景/风过青湾/网页预览/public/assets/paint/atlas.json
+  s_83fdebb2274f10::t_86aec425a497da 1
+场景/风过青湾/网页预览/public/bird.js
+  s_83fdebb2274f10::t_80c865f7deae17 1-121
+场景/风过青湾/网页预览/public/fly.html
+  s_83fdebb2274f10::t_83d0128ce4bf6b 1-40
+场景/风过青湾/网页预览/public/index.html
+  s_83fdebb2274f10::t_41db5100cc82f6 1-4
+场景/风过青湾/网页预览/public/sky.js
+  s_83fdebb2274f10::t_a1315d1aa00706 1-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "a0fb319bcdc397929851adb41f0788da96566ecf",
+  "prompts": {},
+  "sessions": {
+    "s_83fdebb2274f10": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6629095c-5f78-4494-8b4c-66966b579caf",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "zzhiyong <zzhiyong@trip.com>"
+    }
+  }
+}
