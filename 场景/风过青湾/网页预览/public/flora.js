@@ -83,7 +83,7 @@ const spotGLSL = `
   float wbTuftHeight(vec4 seed) { return mix(uSize.x, uSize.y, seed.w * seed.w) * sFade * step(seed.w * .98 + .01, sOk) * (uPatchy > .5 ? wbFlowerPatch(seed.w) : 1.0); }
   vec3 wbTuftColor(vec4 seed) {
     float kind = fract(seed.z * 31.7), blot = vnoise(sRoot / 17.0);
-    return sLand * (kind < .15 ? vec3(.86, .98, 1.06) : (kind < .30 ? vec3(1.10, 1.02, .74) : vec3(1.0))) * mix(.86, 1.05, smoothstep(.25, .7, blot));
+    return sLand * (kind < .15 ? vec3(.86, .98, 1.06) : (kind < .30 ? vec3(1.10, 1.02, .74) : vec3(1.0))) * mix(.76, 1.12, smoothstep(.25, .7, blot));
   }
 `;
 const spotUniforms = ({ L, size, fade = [-1, 0], patch = [0, 0], thin = [0, 0], patchy = 0, terrain, land }) => bindWind({
@@ -123,7 +123,7 @@ const protoVertex = `
     float h = max(lp.z, 0.0), k = h * h / (h + .25); vec2 sw = wbSway(sRoot, r1);
     lp.xy += sw * k * uBend; lp.z -= length(sw) * k * uBend * .33;
     #if KIND == 0
-      vColor = aColor * base * (.90 + .20 * fract(r1 * 57.3));
+      vColor = aColor * base * (.88 + .24 * fract(r1 * 57.3)) * mix(.74, 1.16, smoothstep(0.0, .16, position.z));
     #elif KIND == 1
       vColor = aColor * (.88 + .24 * fract(r1 * 57.3));
     #else

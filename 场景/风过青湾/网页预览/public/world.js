@@ -100,6 +100,12 @@ const flyLand = `
     vec3 cl = texture2D(wbCliff, cuv / 58.0).rgb / wbCliffMean;
     float lum = dot(c, vec3(.2126, .7152, .0722));
     c *= mix(vec3(1.0), cl, (1.0 - wbGreen) * .85 * (1.0 - smoothstep(.55, .8, lum)));
+    // 远处的花：和草圈里的花片用同一套九米格子，草圈够不到的地方也能看见成片的花色
+    vec2 fpc = floor(wbPoint.xy / 9.0), fo = vec2(fract(sin(dot(fpc + 3.1, vec2(127.1, 311.7))) * 43758.5453), fract(sin(dot(fpc + 7.7, vec2(127.1, 311.7))) * 43758.5453));
+    float fhas = step(.60, fract(sin(dot(fpc, vec2(127.1, 311.7))) * 43758.5453)), ftype = floor(fract(sin(dot(fpc + 11.3, vec2(127.1, 311.7))) * 43758.5453) * 3.999);
+    float fin = 1.0 - smoothstep(1.6, 5.0, length(wbPoint.xy - (fpc + .5 + (fo - .5) * .5) * 9.0));
+    vec3 fcol = ftype < .5 ? ${rgb('#EEEDE1')} : (ftype < 1.5 ? ${rgb('#CE6880')} : (ftype < 2.5 ? ${rgb('#F1C44C')} : ${rgb('#8FB2DA')}));
+    c = mix(c, fcol, fhas * fin * .30 * smoothstep(.2, .3, wbGreen) * smoothstep(95., 150., d) * (1.0 - smoothstep(1500., 3000., d)));
     float gust = wbGust(wbPoint.xy), far = 1.0 - smoothstep(1400., 3400., d);
     c *= 1.0 + wbGreen * far * wbWindPower * ((gust - .5) * .17 + smoothstep(.80, .97, gust) * .07);
 `;
@@ -107,10 +113,40 @@ const flySurfaces = {
   landCore: surfaces.landCore.replace(/vec3 c = texture2D\(wbColorMap, wbUV\)\.rgb;[\s\S]*?\(1\.0-smoothstep\(25\.,140\.,d\)\);/, flyLand),
   sea: surfaces.sea.replace('(wbPoint.xy * vec2(.03,.22));', '(wbPoint.xy * vec2(.03,.22)) + vec2(wbTime*.035, wbTime*.10);')
     .replace('wbStroke(wbPoint.xy*.07)', 'wbStroke(wbPoint.xy*.07 + wbWindDir*wbTime*.05)'),
-  river: surfaces.river.replace('smoothstep(.63,.66,wbStroke(wbUV*vec2(1.3,9.0)))', 'smoothstep(.62,.66,wbStroke(vec2((wbUV.y - wbTime*.07)*2.0, wbUV.x*9.0)))*.7') // 高光顺着水流拉长，往下游走
-    .replace('wbStroke(wbUV*vec2(14.,1.6))', 'wbStroke(vec2(wbUV.x*14., (wbUV.y - wbTime*.16)*1.6))')
-    .replace('wbStroke(wbUV*vec2(2.2,1.1))', 'wbStroke(vec2(wbUV.x*2.2, (wbUV.y - wbTime*.02)*1.1))'),
+  // 河：底色之上叠天空倒影、对岸的深色倒影、岸边暗部、顺流的细波纹和迎着太阳的碎光
+  river: `
+    float edge = wbRiver.x, steep = wbRiver.y, flow = wbUV.y - wbTime*.06;
+    vec3 V = normalize(cameraPosition - wbPoint); float graze = pow(1.0 - max(V.z, 0.0), 3.0);
+    vec3 c = mix(${rgb('#4A9FCB')}, ${rgb('#2E7566')}, smoothstep(.35,1.,edge));
+    float shallow = smoothstep(.56,.62,wbStroke(vec2(wbUV.x*2.2,(wbUV.y-wbTime*.02)*1.1)))*smoothstep(.25,.8,edge);
+    c = mix(c, ${rgb('#6E9F7E')}, shallow*.7);
+    c = mix(c, ${rgb('#A6D6EC')}, graze*.62);                                   // 视线越平，水面越像天
+    float dark = smoothstep(.47,.56,wbStroke(vec2(flow*.9, wbUV.x*1.5+sin(flow*2.3)*.25)));
+    c = mix(c, ${rgb('#2A79A6')}, dark*.50*(1.0-graze*.4));                    // 成片的深色倒影，随水慢慢晃
+    c = mix(c, ${rgb('#235F62')}, smoothstep(.55,.97,edge)*.60);               // 岸边：河岸和草的倒影
+    float ripple = smoothstep(.70,.73,wbStroke(vec2(flow*6.5, wbUV.x*30.0)))*(1.0-smoothstep(.5,.95,edge));
+    c = mix(c, ${rgb('#CDE9F4')}, ripple*.42);                                  // 顺流的细波纹
+    float glint = smoothstep(.66,.69,wbStroke(vec2((wbUV.y-wbTime*.07)*5.0, wbUV.x*24.0)))*(1.-smoothstep(.4,.95,edge));
+    c = mix(c, ${rgb('#D9EFF6')}, glint*.60);                                   // 细碎的亮纹
+    vec3 N = normalize(vec3((wbStroke(wbPoint.xy*2.6+wbTime*vec2(.5,.3))-.5)*.5, (wbStroke(wbPoint.yx*2.6-wbTime*vec2(.4,.45))-.5)*.5, 1.0));
+    float spark = smoothstep(.35,.7,pow(max(dot(reflect(-V,N), wbSun),0.0), 200.0))*(1.0-smoothstep(50.,180.,d));
+    c += vec3(1.0,.97,.86)*spark*.75*shadow;                                    // 迎着太阳看过去的碎光
+    float white = smoothstep(.42,.52,wbStroke(vec2(wbUV.x*14.,(wbUV.y-wbTime*.16)*1.6)))*smoothstep(.09,.26,steep);
+    c = mix(c, ${rgb('#EDF4F2')}, white*.9);
+    c = mix(c, ${rgb('#6BBDB3')}, wbRiver.z);
+    c = mix(c*vec3(.55,.62,.80), c, shadow);
+    outgoingLight = wbAir(c, d, 11000., .9);
+  `,
 };
+flySurfaces.sea = flySurfaces.sea.replace('c=mix(c*vec3(.62,.68,.82),c,shadow);', `
+    vec3 V = normalize(cameraPosition - wbPoint); float graze = pow(1.0 - max(V.z, 0.0), 4.0);
+    c = mix(c, ${rgb('#8FC9DE')}, graze*.50);                                   // 远处海面映着天色
+    float swell = wbStroke(mat2(.94,.34,-.34,.94)*(wbPoint.xy*vec2(.012,.075)) + vec2(wbTime*.02, wbTime*.05));
+    c = mix(c, ${rgb('#186886')}, smoothstep(.52,.60,swell)*.30*(1.0-graze*.6)); // 一道道涌浪的暗面
+    vec3 N = normalize(vec3((wbStroke(wbPoint.xy*.35+wbTime*vec2(.3,.2))-.5)*.5, (wbStroke(wbPoint.yx*.35-wbTime*vec2(.24,.3))-.5)*.5, 1.0));
+    float spark = smoothstep(.2,.7,pow(max(dot(reflect(-V,N), wbSun),0.0), 90.0));
+    c += vec3(1.0,.97,.86)*spark*.85*shadow*(1.0-smoothstep(1500.,5000.,d));    // 太阳方向的一片碎光
+    c=mix(c*vec3(.62,.68,.82),c,shadow);`);
 flySurfaces.landOuter = flySurfaces.landCore.replace('11000.', '6000.');
 for (const [k, v] of Object.entries(flySurfaces)) if (v === surfaces[k]) throw Error('飞行模式着色片段未能套用：' + k);
 

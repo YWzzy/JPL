@@ -16,6 +16,8 @@ button:hover,select:hover,a.btn:hover{border-color:#b3c397}button:focus-visible,
 #veil{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#102519e6;border-radius:6px;padding:10px 16px;display:flex;gap:10px;align-items:center}#veil[hidden],#error[hidden]{display:none}
 .spinner{width:13px;height:13px;border:2px solid #91a982;border-top-color:transparent;border-radius:100%;animation:s .85s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
 #error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#3a1d1ae6;border-radius:6px;padding:12px 16px;max-width:80%}
+.filming .bar{display:none}.keys[hidden]{display:none}button:disabled{opacity:.45;cursor:default}
+.title{position:absolute;left:0;right:0;top:34%;text-align:center;opacity:0;pointer-events:none;color:#fffdf2;text-shadow:0 0 22px #0c2824aa;font-family:"Songti SC","STSong",serif}.title b{display:block;font-size:clamp(40px,9vw,120px);letter-spacing:.2em;text-indent:.2em}.title span{display:block;margin-top:.6em;font-size:clamp(12px,1.9vw,26px);letter-spacing:.5em;text-indent:.5em}
 @media(max-width:720px){.keys{display:none}.brand small{display:none}}
 </style></head><body>
 <div id="stage">
@@ -24,6 +26,8 @@ button:hover,select:hover,a.btn:hover{border-color:#b3c397}button:focus-visible,
     <div class="tools">
       <select id="spawn" aria-label="出发地点" title="出发地点（R 回到这里）"></select>
       <button id="view" aria-pressed="false" title="切换视角 (V)">跟随视角</button>
+      <button id="free" aria-pressed="false" title="自由视角：不跟鸟，自己移动镜头 (F)">自由视角</button>
+      <button id="film" aria-pressed="false" title="播放宣传片：十种运镜走遍全场景 (C)">宣传片</button>
       <button id="paint" aria-pressed="true" title="描线开关 (P)">描线</button>
       <button id="sound" aria-pressed="false" title="风声 (M)">风声</button>
       <button id="full" title="全屏">全屏</button>
@@ -32,8 +36,11 @@ button:hover,select:hover,a.btn:hover{border-color:#b3c397}button:focus-visible,
   </div>
   <div class="bar bottom">
     <div class="gauge"><div><b id="speed">0</b><span>km/h</span></div><div><b id="alt">0</b><span>m 离地</span></div><div><b id="fps">0</b><span>帧/秒</span></div></div>
-    <div class="keys"><kbd>A</kbd><kbd>D</kbd> 转弯　<kbd>W</kbd> 抬头 <kbd>S</kbd> 俯冲　<kbd>空格</kbd> 振翅加速　<kbd>Shift</kbd> 减速　<kbd>V</kbd> 视角　<kbd>P</kbd> 描线　<kbd>R</kbd> 重来<br>点一下画面后，移动鼠标也能带方向（Esc 释放）</div>
+    <div class="keys" id="hintFree" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 前后左右　<kbd>E</kbd> 升 <kbd>Q</kbd> 降　<kbd>Shift</kbd> 加速　<kbd>F</kbd> 回到鸟　<kbd>C</kbd> 宣传片<br>按住鼠标拖动，或点一下画面后移动鼠标来转视角（Esc 释放）</div>
+    <div class="keys" id="hintBird"><kbd>A</kbd><kbd>D</kbd> 转弯　<kbd>W</kbd> 抬头 <kbd>S</kbd> 俯冲　<kbd>空格</kbd> 振翅加速　<kbd>Shift</kbd> 减速　<kbd>V</kbd> 视角　<kbd>F</kbd> 自由视角　<kbd>C</kbd> 宣传片　<kbd>R</kbd> 重来<br>点一下画面后，移动鼠标也能带方向（Esc 释放）</div>
   </div>
+  <div class="title" id="titleOpen"><b>风过青湾</b><span>WIND OVER THE GREEN BAY</span></div>
+  <div class="title" id="titleClose"><b>风过青湾</b><span>河弯　花野　林间　雪峰　海湾</span></div>
   <div id="veil"><span class="spinner"></span><span id="progress" role="status">正在准备…</span></div>
   <div id="error" role="alert" hidden></div>
 </div>
