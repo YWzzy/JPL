@@ -1,0 +1,30 @@
+场景/风过青湾/Godot版/project.godot
+  s_83fdebb2274f10::t_15df86633e6b73 1-43
+场景/风过青湾/Godot版/data/plants.json
+  s_83fdebb2274f10::t_74026bfd2319cd 1
+场景/风过青湾/Godot版/data/atlas.json
+  s_83fdebb2274f10::t_74026bfd2319cd 1
+场景/风过青湾/Godot版/data/world.json
+  s_83fdebb2274f10::t_15df86633e6b73 1
+场景/风过青湾/Godot版/tools/convert_data.py
+  s_83fdebb2274f10::t_15df86633e6b73 122-125,127
+  s_83fdebb2274f10::t_74026bfd2319cd 1-121,126,128-134
+场景/风过青湾/Godot版/main.tscn
+  s_83fdebb2274f10::t_15df86633e6b73 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "e11348525bf7bc645b0a580751ab604473399538",
+  "prompts": {},
+  "sessions": {
+    "s_83fdebb2274f10": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6629095c-5f78-4494-8b4c-66966b579caf",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "zzhiyong <zzhiyong@trip.com>"
+    }
+  }
+}
