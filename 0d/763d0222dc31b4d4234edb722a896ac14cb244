@@ -1,0 +1,33 @@
+场景/风过青湾/scripts/m3_build_castle_meadow.py
+  s_6c8a30f5b94ade::t_4a6e5da5853c66 1-432
+美术参考/M3道具生物_素材包/素材总览.html
+  s_6c8a30f5b94ade::t_b9915c8d9ab507 1-42
+美术参考/M3素材生成提示词.md
+  s_6c8a30f5b94ade::t_1db39083b7f082 1-66
+美术参考/M3道具生物_素材包/使用说明.md
+  s_6c8a30f5b94ade::t_3b423cfc7c0015 1-22
+美术参考/M3高精度画风素材/使用说明.md
+  s_6c8a30f5b94ade::t_d3e7d2d4d0b213 1,3,5-6,8-12,14-46
+  s_6c8a30f5b94ade::t_6cfd7221c862d3 2,4,7,13
+美术参考/M3高精度画风素材/素材总览.html
+  s_6c8a30f5b94ade::t_8bc66112192d6c 1-4,6-19,21,26,31,34,41-42
+  s_6c8a30f5b94ade::t_a5057eefb96fa4 5,20,22-25,27-30,32-33,35-40
+场景/风过青湾/预览/M3_道具城堡/交付说明.md
+  s_6c8a30f5b94ade::t_8753eec3fd9db2 1-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "0d763d0222dc31b4d4234edb722a896ac14cb244",
+  "prompts": {},
+  "sessions": {
+    "s_6c8a30f5b94ade": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "980872a0-f9ea-4043-819d-a385ebb66b2b",
+        "model": "headless"
+      },
+      "human_author": "zzhiyong <zzhiyong@trip.com>"
+    }
+  }
+}
