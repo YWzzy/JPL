@@ -1,0 +1,16 @@
+# 改动前的本地备份，和工作文件大量重复
+场景/*/备份/
+
+# 打包产物：重跑 pack_release.py --all 就有
+场景/*/发布/
+
+# 依赖、缓存、日志
+node_modules/
+__pycache__/
+*.pyc
+*.log
+
+# Blender 自动留的上一版
+*.blend[1-9]
+
+.DS_Store
