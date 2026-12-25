@@ -37,11 +37,13 @@ export function buildTerrain(world, landImage) {
     else if (mesh.name === 'TER_Outer') raster(outer, OUTER, mesh.geometry);
     else if (mesh.name === 'WAT_River') raster(river, CORE, mesh.geometry);
   }
-  for (let i = 0; i < outer.length; i++) if (outer[i] === NONE) outer[i] = -38;
+  const hole = outer.map(v => v === NONE ? 1 : 0); for (let i = 0; i < outer.length; i++) if (hole[i]) outer[i] = -38;
   for (let y = 0; y < CORE.n; y++) for (let x = 0; x < CORE.n; x++) {
     const i = y * CORE.n + x;
     if (core[i] === NONE) core[i] = bilinear(outer, OUTER, CORE.min + x * CORE.cell, CORE.min + y * CORE.cell);
   }
+  // 外圈网格中间挖空的地方补上内圈的高度，否则两圈交界那 20 米会混进海底的 -38
+  for (let y = 0; y < OUTER.n; y++) for (let x = 0; x < OUTER.n; x++) { const X = OUTER.min + x * OUTER.cell, Y = OUTER.min + y * OUTER.cell; if (hole[y * OUTER.n + x] && Math.abs(X) <= 1400 && Math.abs(Y) <= 1400) outer[y * OUTER.n + x] = bilinear(core, CORE, X, Y); }
   const inCore = (x, y) => Math.abs(x) < 1399 && Math.abs(y) < 1399;
   const height = (x, y) => inCore(x, y) ? bilinear(core, CORE, x, y)
     : (Math.abs(x) < 5199 && Math.abs(y) < 5199 ? bilinear(outer, OUTER, x, y) : -38);
@@ -77,9 +79,9 @@ export function buildTerrain(world, landImage) {
 
 // 顶点着色器里取地面：返回 (地面高度, 水面高度, 坡度 dx, 坡度 dy)
 export const groundGLSL = `
-  uniform sampler2D wbHeight;
+  uniform sampler2D wbHeight; uniform vec2 wbGroundAt; // wbGroundAt：高度图的中心，不传就是原点；漫游页走到富士山那边时会换
   vec4 wbGround(vec2 p) {
-    vec2 g = clamp((p + 1400.0) / 2.0, vec2(0.0), vec2(1399.0)); vec2 f = fract(g); ivec2 i = ivec2(floor(g));
+    vec2 g = clamp((p - wbGroundAt + 1400.0) / 2.0, vec2(0.0), vec2(1399.0)); vec2 f = fract(g); ivec2 i = ivec2(floor(g));
     vec2 a = texelFetch(wbHeight, i, 0).rg, b = texelFetch(wbHeight, i + ivec2(1, 0), 0).rg;
     vec2 c = texelFetch(wbHeight, i + ivec2(0, 1), 0).rg, d = texelFetch(wbHeight, i + ivec2(1, 1), 0).rg;
     return vec4(mix(mix(a.x, b.x, f.x), mix(c.x, d.x, f.x), f.y), max(max(a.y, b.y), max(c.y, d.y)), (b.x - a.x) * .5, (c.x - a.x) * .5);

@@ -1,0 +1,11 @@
+{
+  "name": "windbay",
+  "productName": "风过青湾",
+  "version": "1.0.0",
+  "description": "风过青湾：走一走，跑一跑，然后飞起来",
+  "author": "windbay",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "@electron/packager": "20.3.1", "electron": "43.2.0" }
+}

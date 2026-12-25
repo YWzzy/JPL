@@ -13,6 +13,7 @@
 约定：1 单位 = 1 米；资产原点在地面投影中心；正面朝 -Y；颜色参数一律写 sRGB 十六进制。
 """
 import importlib.util
+import json
 import math
 import os
 import shutil
@@ -539,6 +540,7 @@ def mat_paint(name, col, brk, span=1.0, box=None, uv="UVMap", tint=False, extra=
         base = extra(nt, base, b)
     nt.emit(nt.haze(paint_light(nt, base, b, **light), haze))
     m["wb_purpose"] = "M4 手绘三段色阶"
+    m["wb_web"] = json.dumps(dict(tex=col.name[:-4], span=span if np.isscalar(span) else list(span), box=bool(box)))      # 给 m4_export 用
     return m
 
 
@@ -550,6 +552,7 @@ def mat_plant(name="MAT_M4_Plant", haze=11000.0):
     m, nt = B.new_mat(name)
     c = inst_tint(nt, attr(nt, "col", "Color"))
     nt.emit(nt.haze(nt.mix(nt.smooth(raw_light(nt), 0.42, 1.30), V2._shade(nt, c), c), haze))
+    m["wb_web"] = json.dumps(dict(side="double"))
     return m
 
 
@@ -558,6 +561,7 @@ def mat_flat(name, color, haze=11000.0, lo=0.42, hi=1.30):
     m, nt = B.new_mat(name)
     c = (*to_lin(color), 1.0)
     nt.emit(nt.haze(nt.mix(nt.smooth(raw_light(nt), lo, hi), V2._shade(nt, c), c), haze))
+    m["wb_web"] = json.dumps(dict(flat=color if isinstance(color, str) else "#%02X%02X%02X" % tuple(int(round(float(v) * 255)) for v in color)))
     return m
 
 

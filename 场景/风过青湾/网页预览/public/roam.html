@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2f6f8f"><link rel="icon" href="data:,"><title>风过青湾 · 漫游</title>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="stylesheet" href="./roam/roam.css">
+<script>
+// 入口脚本自己没载入成功时，页面里没有别的代码能报错，这里兜底，免得一直停在“正在铺开山谷…”
+addEventListener('error', function (e) { var s = document.getElementById('start'), m = document.getElementById('error'); if (!s || !s.disabled || !m.hidden) return; m.textContent = '页面没有载入完整。请检查网络后刷新再试；如果是在本机打开，网址要以 http 开头。'; m.hidden = false; }, true);
+</script>
+</head><body>
+<main id="stage" class="intro">
+  <header class="top"><nav class="tools"><button id="open-settings" type="button" aria-haspopup="dialog" title="设置（O）">设置</button></nav></header>
+  <button id="prompt" type="button" tabindex="-1" hidden><kbd>E</kbd><span></span></button>
+  <div id="say" role="status" hidden></div>
+  <div id="tip" role="status" hidden></div>
+  <div id="meter" aria-hidden="true"><i id="speed"></i><i id="alt"></i></div>
+  <section id="title"><h1>风过青湾</h1><p>走一走，跑一跑，然后飞起来</p><div id="from" role="radiogroup" aria-label="从哪里出发" hidden></div><button id="start" disabled>正在铺开山谷…</button><p id="hint"></p></section>
+  <p id="error" role="alert" hidden></p>
+</main>
+<noscript><p style="position:fixed;inset:auto 0 12%;text-align:center">这个页面需要打开 JavaScript 才能进入。</p></noscript>
+<script type="module" src="./roam/roam.js"></script></body></html>

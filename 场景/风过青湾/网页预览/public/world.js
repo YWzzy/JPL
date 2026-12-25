@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { windGLSL, bindWind } from './wind.js';
+import { fetchBin } from './bin.js';
 
 // 贴图色表来自 M1 材质；只在创建材质时从 sRGB 转为线性 RGB。
 const rgb = hex => `vec3(${new THREE.Color(hex).toArray().map(v => v.toFixed(7)).join(',')})`;
@@ -217,7 +218,7 @@ export async function loadWorld(scene, opts = {}) {
   if(m.version!==1 || m.axis!=='Z_UP') throw new Error('无法识别 M1 资产坐标系或版本');
   const loader=new THREE.TextureLoader();
   const [buffer, texEntries] = await Promise.all([
-    fetchAsset(m.geometry,'arrayBuffer'),
+    fetchBin(m.geometry,worldURL),
     Promise.all(Object.entries(m.textures).map(async ([key,file])=>{
       const t=await loader.loadAsync(new URL(file,worldURL).href);
       t.name=key; t.anisotropy=4;

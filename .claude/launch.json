@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "windbay",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["场景/风过青湾/网页预览/preview_server.py", "--port", "5183"],
+      "port": 5183
+    }
+  ]
+}
