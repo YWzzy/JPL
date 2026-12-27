@@ -107,7 +107,7 @@ export async function createOnsen(ctx) {
 
   // —— 雪猴 ——
   const homes = of('monkey').sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })); monkeys.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })); const troop = new THREE.Group(); troop.name = '雪猴'; group.add(troop); const apes = monkeys.map((o, i) => { const m = homes[i]; if (!m) return null; const g = put(o, troop, m); return { g, z: g.position.z, ph: i * 1.7, yaw: m.yaw, tub: !!inTub(m.pos.x, m.pos.y) }; }).filter(Boolean);
-  if (apes.length) interact.add({ label: '看看雪猴', pos: () => { if (!troop.visible) return null; let b = null; for (const a of apes) { const d = a.g.position.distanceTo(hero.pos); if (!b || d < b[0]) b = [d, a]; } return b[0] < 3.4 ? V().copy(b[1].g.position).setZ(b[1].z + .5) : null; }, radius: 3.4, when: () => hero.state === 'ground' || hero.state === 'sit', action: h => { h.act?.('wave', 1.4); ctx.say(['雪猴眯着眼看了看她，又闭上了。', '小猴子抓着妈妈的背，偷偷探出头来。', '它往旁边挪了挪，让出一点热水。'][Math.floor(Math.random() * 3)], 4); } });
+  if (apes.length) interact.add({ label: '看看雪猴', pos: () => { if (!troop.visible) return null; let b = null; for (const a of apes) { const d = a.g.position.distanceTo(hero.pos); if (!b || d < b[0]) b = [d, a]; } return b[0] < 3.4 ? V().copy(b[1].g.position).setZ(b[1].z + .5) : null; }, radius: 3.4, when: () => hero.state === 'ground' || hero.state === 'sit', action: h => { h.act?.('wave', 1.4); ctx.say(['雪猴眯着眼看了看你，又闭上了。', '小猴子抓着妈妈的背，偷偷探出头来。', '它往旁边挪了挪，让出一点热水。'][Math.floor(Math.random() * 3)], 4); } });
 
   // —— 泡汤、坐下、换衣 ——
   let soaking = null, wore = 'own', dry = 0; const wear = id => { ctx.wear?.(id); };

@@ -16,7 +16,7 @@ export const low = (x, y) => lowN(x / 2.7, y / 2.7) * .56 + lowN(x / 1.05 + 37, 
 const SPAN = 92, STEP = 24; // 遮挡图：以人为中心，半边多少米；走出多远重画一次
 
 export function createWeather(ctx) {
-  const { scene, camera, hero, terrain } = ctx, snow = light.wbSnow.value, rain = light.wbRain.value, want = { ...CALM }, tilt = new THREE.Vector3(), room = { at: { value: new THREE.Vector4(0, 0, 1, 0) }, box: { value: new THREE.Vector4(0, 0, 0, 0) }, top: { value: -1e5 } }, sides = new Map(); let id = 'clear', blow = 1, left = 1.5 + Math.random() * 1.2, at = null, due = false, stale = 0, shy = [];
+  const { scene, camera, hero, terrain } = ctx, snow = light.wbSnow.value, rain = light.wbRain.value, want = { ...CALM }, tilt = new THREE.Vector3(), crowd = [], room = { at: { value: new THREE.Vector4(0, 0, 1, 0) }, box: { value: new THREE.Vector4(0, 0, 0, 0) }, top: { value: -1e5 } }, sides = new Map(); let id = 'clear', blow = 1, left = 1.5 + Math.random() * 1.2, at = null, due = false, stale = 0, shy = [];
   // —— 正上方的“太阳”，只用来算哪里露天 ——
   const down = new THREE.DirectionalLight('#ffffff', 0); down.castShadow = true; down.shadow.mapSize.set(1536, 1536); down.shadow.bias = 0; Object.assign(down.shadow.camera, { left: -SPAN, right: SPAN, top: SPAN, bottom: -SPAN, near: 1, far: 420 }); down.shadow.camera.up.set(0, 1, 0); down.shadow.autoUpdate = false; down.shadow.needsUpdate = false; scene.add(down, down.target);
   // —— 雪片：两层，近的看得清一朵朵，远的连成一片。位置固定在世界里，镜头走到哪就折回到镜头周围 ——
@@ -54,7 +54,7 @@ export function createWeather(ctx) {
     // 有些时候不能变天：剧情正演到要紧处、花火大会正在放。别的模块往这里放判断，任何一个返回真就先等着
     waits: [], get left() { return left; }, set left(v) { left = v; },
     // 会走动的东西不留影子在遮挡图上，不然走开以后地上会空出一块没有雪的
-    movers(list) { shy = []; for (const g of list) g?.traverse(o => { if (o.isMesh && o.castShadow) shy.push(o); }); },
+    movers(list) { crowd.push(...list.filter(Boolean)); }, // 记的是组：开出去的车、换上的衣服是后来才加进去的，每次重画时现找
     // 进了哪栋房子：{ x, y, yaw, x0, y0, x1, y1, top }，出来给空值
     shelter(b) { if (!b) { room.top.value = -1e5; return; } room.at.value.set(b.x, b.y, Math.cos(b.yaw), Math.sin(b.yaw)); room.box.value.set(b.x0, b.y0, b.x1, b.y1); room.top.value = b.top; due = true; },
     get lie() { return snow.x; }, get fall() { return snow.y; }, get rain() { return rain.y; }, get wet() { return rain.x; }, get gale() { return Math.max(0, wind.power.value - 1); },
@@ -73,7 +73,7 @@ export function createWeather(ctx) {
     before(focus, suns) {
       if (snow.x < .003 && snow.y < .003 && rain.x < .003 && rain.y < .003) return; stale++; if (!at || Math.hypot(focus.x - at.x, focus.y - at.y) > STEP || Math.abs(focus.z - at.z) > 60 || due || stale > 900) {
         at = focus.clone(); due = false; stale = 0; const px = 2 * SPAN / 1536; down.target.position.set(Math.round(focus.x / px) * px, Math.round(focus.y / px) * px, focus.z - 40); down.position.copy(down.target.position); down.position.z += 260; down.updateMatrixWorld(); down.target.updateMatrixWorld();
-        down.shadow.needsUpdate = true; for (const l of suns) l.shadow.needsUpdate = false; for (const o of shy) o.castShadow = false; api.busy = true;
+        down.shadow.needsUpdate = true; for (const l of suns) l.shadow.needsUpdate = false; shy = []; for (const g of crowd) g.traverse(o => { if (o.isMesh && o.castShadow) shy.push(o); }); for (const o of shy) o.castShadow = false; api.busy = true;
         // 投影默认只画背面，屋顶没做底面的房子从上往下看就是漏的，屋里会飘雪。画这张图时两面都算
         sides.clear(); scene.traverseVisible(o => { if (o.isMesh && o.castShadow) for (const m of [].concat(o.material)) if (!sides.has(m)) { sides.set(m, m.shadowSide); m.shadowSide = THREE.DoubleSide; } });
       }

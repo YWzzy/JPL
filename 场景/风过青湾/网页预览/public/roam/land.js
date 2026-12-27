@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ground, groundGLSL, loadGround } from './ground.js';
 import { bindLight, lightGLSL } from './light.js';
 import { loadTile, meanColor } from '../flora.js';
 import { tile } from './paint.js';
@@ -102,16 +103,16 @@ const shoreGLSL = `
 
 export async function buildLand({ world, terrain, site, shapes, marks }) {
   const mask = siteMask(site, shapes, marks), [meadow, cliff] = await Promise.all([loadTile('TEX_Ground_Meadow'), loadTile('TEX_Cliff')]);
-  const blade = tile('TEX_M4_StageGrass_col.jpg', true), stone = tile('TEX_M4_Stone_brk.jpg', false), T = world.userData.textures;
+  await loadGround(); const stone = tile('TEX_M4_Stone_brk.jpg', false), T = world.userData.textures;
   const siteUniforms = { wbSite: { value: mask.texture }, wbSiteBox: { value: new THREE.Vector3(SITE_AT[0], SITE_AT[1], 1 / SITE_SPAN) }, wbTrail: trail, wbYard: { value: null }, wbYardBox: { value: new THREE.Vector4(0, 0, 1, 0) } };
   const make = (kind, map) => new THREE.ShaderMaterial({
     name: '地表/' + kind,
-    uniforms: bindLight({ wbColorMap: { value: map }, wbMeadow: { value: meadow }, wbCliff: { value: cliff }, wbBlade: { value: blade }, wbStone: { value: stone }, wbMeadowMean: { value: meanColor(meadow.image) }, wbCliffMean: { value: meanColor(cliff.image) }, wbHeight: { value: terrain.texture }, ...siteUniforms }),
+    uniforms: bindLight({ wbColorMap: { value: map }, wbMeadow: { value: meadow }, wbCliff: { value: cliff }, wbGround: ground, wbStone: { value: stone }, wbMeadowMean: { value: meanColor(meadow.image) }, wbCliffMean: { value: meanColor(cliff.image) }, wbHeight: { value: terrain.texture }, ...siteUniforms }),
     vertexShader: `varying vec3 vP, vN; varying vec2 vUv; void main() { vP = position; vN = normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       #define WB_POOLS
-      ${lightGLSL}${siteGLSL}${shoreGLSL}
-      uniform sampler2D wbColorMap, wbMeadow, wbCliff, wbBlade, wbStone; uniform vec3 wbMeadowMean, wbCliffMean; ${bloomGLSL}
+      ${lightGLSL}${siteGLSL}${groundGLSL}${shoreGLSL}
+      uniform sampler2D wbColorMap, wbMeadow, wbCliff, wbStone; uniform vec3 wbMeadowMean, wbCliffMean; ${bloomGLSL}
       varying vec3 vP, vN; varying vec2 vUv;
       vec3 rock(vec3 p, vec3 w, float s) { return (texture2D(wbCliff, p.yz / s).rgb * w.x + texture2D(wbCliff, p.xz / s).rgb * w.y + texture2D(wbCliff, p.xy / s).rgb * w.z) / wbCliffMean; }
       float chip(vec3 p, vec3 w, float s) { return texture2D(wbStone, p.yz / s).r * w.x + texture2D(wbStone, p.xz / s).r * w.y + texture2D(wbStone, p.xy / s).r * w.z; }
@@ -129,11 +130,10 @@ export async function buildLand({ world, terrain, site, shapes, marks }) {
         float snow = smoothstep(.40, .47, lum + big * .16) * step(140.0, vP.z) * rocky;
 
         vec3 g = wbMeadowTone(c0, p); float green = smoothstep(.02, .10, g.g - max(g.r, g.b));
-        // 草坡的笔触分三个尺度，各管一段距离，都用同一张叶形笔触贴图，切成深、中、浅三档，远处也是利落的一笔一笔
-        mat2 turn = mat2(.78, .62, -.62, .78); vec3 lay = vec3(1.0 - smoothstep(22.0, 70.0, d), smoothstep(16.0, 60.0, d) * (1.0 - smoothstep(170.0, 420.0, d)), smoothstep(150.0, 400.0, d));
-        float k1 = dot(mix(texture2D(wbBlade, turn * p / 2.3).rgb, texture2D(wbBlade, turn * p / 6.3).rgb, smoothstep(5.0, 18.0, d)), vec3(.33)), k2 = dot(texture2D(wbBlade, turn * p / 27.0 + .37).rgb, vec3(.33)), k3 = dot(texture2D(wbBlade, turn * p / 96.0 + .11).rgb, vec3(.33));
-        float ks = dot(vec3(k1, k2, k3), lay) / max(lay.x + lay.y + lay.z, .01) / .188, tuft = 1.0 + (smoothstep(1.02, 1.16, ks) * .34 - smoothstep(.98, .84, ks) * .26) * (1.0 - .45 * smoothstep(900.0, 3000.0, d));
-        g *= mix(1.0, tuft, green); g *= mix(vec3(1.0), clamp(m2, .6, 1.5), .45 * green);
+        // 草坡贴图（ground.js）：近处看得见一片片草叶，远处换成大尺度的笔触
+        vec4 tf = wbTurf(p, d);
+        float tuft = 1.0 + (tf.x - .52) * 1.1;
+        g = mix(g, wbTurfOn(g, tf, d), max(green, .55)); g *= mix(vec3(1.0), clamp(m2, .6, 1.5), .45 * green);
         vec4 st = wbSiteAt(p); g = wbBloomFar(g, p, d, st.g, green);
 
         vec3 w = pow(abs(N), vec3(4.0)); w /= w.x + w.y + w.z;
@@ -154,24 +154,25 @@ export async function buildLand({ world, terrain, site, shapes, marks }) {
             float fine = fract(vP.z / 1.9 + (f1 - .5) * .9 + (wbN2(p / 6.0) - .5) * .8), lay2 = vP.z / 6.8 + (f1 - .5) * .7 + (wbN2(p / 26.0) - .5) * 1.1, wide = fract(lay2);
             slab *= mix(vec3(1.0), mix(vec3(.84, .90, 1.02), vec3(1.24, 1.12, .94), wbH2(vec2(floor(lay2), 3.0))), wall);
             slab *= mix(1.0, mix(mix(1.0, 1.26, cut(fine, .74)), .56, 1.0 - cut(fine, .20)), 1.0 - smoothstep(30.0, 150.0, d)) * mix(1.0, mix(mix(1.0, 1.30, cut(wide, .66)), .60, 1.0 - cut(wide, .22)), smoothstep(50.0, 160.0, d));
-            rk = mix(rk, slab, nearRock * .88); Nr = normalize(N + vec3(f1 - .5, f2 - .5, 0.0) * .85 * nearRock);
+            rk = mix(rk, slab, nearRock * .88); if (d < 260.0) rk = mix(rk, wbRockOn(rk, mix(wbG3(7.0, vP, w, 3.2), wbG3(7.0, vP.yxz, w.yxz, 14.0), smoothstep(10.0, 70.0, d))), nearRock * (1.0 - smoothstep(120.0, 260.0, d))); Nr = normalize(N + vec3(f1 - .5, f2 - .5, 0.0) * .85 * nearRock);
           }
           rk = mix(rk, vec3(.90, .94, .98), snow);
         }
 
         // 路：土色分三档，边缘咬进草里；路心更亮更干
-        float road = smoothstep(.40, .46, st.r + (texture2D(wbBlade, turn * p / 3.1).g / .395 - 1.0) * .20 * nearK + n1 * .3), core = smoothstep(.72, .92, st.r + brush * .45);
-        float grit = texture2D(wbStone, p / 1.9 + .3).r - .5; vec3 dirt = mix(vec3(.330, .205, .092), vec3(.470, .318, .165), core * .85 + grit * .55 * nearK) * (1.0 + (texture2D(wbStone, p / .83).r - .5) * .16 * nearK) * mix(vec3(1.0), vec3(1.06, .97, .90), smoothstep(.45, .6, wbN2(p / 3.0)));
+        float road = smoothstep(.40, .47, st.r - (tf.z - .50) * .34 * nearK + n1 * .3), core = smoothstep(.72, .92, st.r + brush * .45);
+        vec3 dirt = mix(vec3(.300, .200, .104), vec3(.452, .328, .196), core * .85 + brush * .35) * mix(vec3(1.0), vec3(1.06, .97, .90), smoothstep(.45, .6, wbN2(p / 3.0))); vec3 mud = vec3(.5);
+        if (road > 0.0) { float mk = smoothstep(18.0, 80.0, d); mud = mix(wbG2(1.0, p, 3.0), wbG(1.0, wbGB * p / 13.0), mk); dirt = wbSoilOn(dirt, mud); } dirt *= mix(.74, 1.0, smoothstep(.40, .56, st.r - (tf.z - .5) * .2)); // 草根边上那一圈土更深更潮
         float speck = texture2D(wbStone, p * vec2(.92, .92) + .17).r * .6 + texture2D(wbStone, p / 3.1).r * .4 - .5; vec4 fall = wbFallen(); dirt = mix(dirt, fall.rgb * 1.02, smoothstep(.54, .58, st.b * .50 + speck * 1.1) * .72 * step(.04, st.b) * fall.w);   // 路上积的落花
         g = mix(g, fall.rgb * .97, smoothstep(.56, .62, st.b * .52 + (texture2D(wbStone, p / 2.3).r - .5) * .9 + .06) * step(.05, st.b) * .55 * fall.w); // 树下草里的落花，远看是一圈淡粉
 
         // 海边：低处是浅色沙滩，高处是金黄的干草坡；都用同样的笔触，不是一块平涂的芥末黄
-        float sandy = cut(c0.r - c0.g + (wbN2(p / 33.0) * .6 + wbN2(p / 9.0) * .4 - .5) * .22 + tooth * .07, -.03) * step(.22, sat), low = 1.0 - cut(vP.z + big * 7.0 + tooth * 2.0, 5.5), rip = texture2D(wbStone, p * vec2(.5, 1.0) / 17.0 + .2).r;
-        vec3 shoreCol = mix(mix(vec3(.47, .385, .115), vec3(.64, .53, .20), smoothstep(.45, .55, big + .5)) * mix(1.0, tuft, .9), vec3(.68, .575, .390) * (1.0 + .10 * cut(rip, .62) - .13 * (1.0 - cut(rip, .34))) * (1.0 + brush * .10), low);
+        float sandy = cut(c0.r - c0.g + (wbN2(p / 33.0) * .6 + wbN2(p / 9.0) * .4 - .5) * .22 + tooth * .07, -.03) * step(.22, sat), low = 1.0 - cut(vP.z + big * 7.0 + tooth * 2.0, 5.5);
+        vec3 shoreCol = mix(mix(vec3(.47, .385, .115), vec3(.64, .53, .20), smoothstep(.45, .55, big + .5)) * mix(1.0, tuft, .9), vec3(.665, .568, .395) * (1.0 + brush * .10), low); if (low * sandy > 0.0 && d < 420.0) shoreCol = mix(shoreCol, wbSandOn(shoreCol, mix(mix(wbG2(5.0, p, 3.0), wbG(5.0, wbGA * p / 19.0), smoothstep(16.0, 90.0, d)), vec3(.52, .5, .5), smoothstep(180.0, 420.0, d))), low);
         g = mix(g, shoreCol, sandy);
         // 水边一圈湿土和碎石，草和水之间有个交代。水下深处不涂，否则倒影里会映出一大片泥色
         vec2 sh = wbShoreAt(p); float peb = texture2D(wbStone, p / 1.7 + .6).r, up = vP.z - sh.y, bank = sh.x * (1.0 - smoothstep(.0, .22, up)) * smoothstep(-.34, -.12, up), wet = cut(bank * (1.0 + (wbN2(p / 2.7) - .5) * 1.3 + (peb - .5) * .4 + brush * .5), .52) * (1.0 - smoothstep(90.0, 220.0, d));
-        g = mix(g, mix(vec3(.225, .175, .095), vec3(.375, .325, .225), cut(peb, .66)) * mix(1.0, .80, 1.0 - cut(peb, .30)), wet * (1.0 - low * sandy));
+        g = mix(g, wbStoneOn(vec3(.300, .252, .165), wbG2(3.0, p, 1.7)), wet * (1.0 - low * sandy));
 
         vec3 base = mix(g, rk, rocky); base = mix(base, dirt, road * step(.0, vP.z));
         // 软地上的脚印；雪天盖雪，路上被踩薄一些

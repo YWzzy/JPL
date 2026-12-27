@@ -25,37 +25,47 @@ const TONE = (r, g, b, rim = .20, edge = .05) => `
 // 五官全部在脸部坐标（米，u 向她的左、v 向上，原点为头心）里用曲线画出来：任何距离都清楚，眨眼、眼神、口型都是参数。
 const FACE = `
   if (abs(uv.x) < 1.0) {
-    vec2 f = uv; float sd = f.x < 0.0 ? -1.0 : 1.0, aa = max(length(fwidth(f)), 1e-5), op = sd > 0.0 ? hOpen.x : hOpen.y; vec3 lash = vec3(.036, .014, .008), tone = base;
+    vec2 f = uv; float sd = f.x < 0.0 ? -1.0 : 1.0, aa = max(length(fwidth(f)), 1e-5), op = sd > 0.0 ? hOpen.x : hOpen.y; vec3 lash = vec3(.034, .010, .008), tone = base;
     // 腮红：一团淡色加三笔斜线
-    vec2 k = (vec2(abs(f.x), f.y) - vec2(.0590, -.0485)) / vec2(.0175, .0105); float bl = 1.0 - smoothstep(.25, 1.0, length(k));
+    vec2 k = (vec2(abs(f.x), f.y) - vec2(.0580, -.0440)) / vec2(.0205, .0098); float bl = 1.0 - smoothstep(.10, 1.0, length(k));
     tone = mix(tone, tone * vec3(1.02, .66, .60), bl * hBlush);
-    for (int i = 0; i < 3; i++) { vec2 q = vec2(abs(f.x), f.y) - vec2(.0525 + float(i) * .0062, -.0480); q.x -= q.y * .45; tone = mix(tone, tone * vec3(.92, .50, .44), (1.0 - smoothstep(.0007, .0007 + aa, abs(q.x))) * (1.0 - smoothstep(.0036, .0036 + aa, abs(q.y))) * .55 * hBlush); }
-    // 眼睛
-    vec2 S = vec2(.0168, .0215), e = (vec2(abs(f.x) - .0400, f.y + .0165)) / S; float ae = aa / S.y;
-    float cu = mix(-.42 + .42 * e.x * e.x, .30 - .85 * e.x * e.x, hJoy), up = mix(cu, .98 - .62 * e.x * e.x - .10 * e.x, op), lo = mix(cu, -.96 + .62 * e.x * e.x + .10 * e.x, sqrt(op));
+    for (int i = 0; i < 3; i++) { vec2 q = vec2(abs(f.x), f.y) - vec2(.0515 + float(i) * .0066, -.0425); q.x -= q.y * .45; tone = mix(tone, tone * vec3(.92, .50, .44), (1.0 - smoothstep(.0005, .0005 + aa, abs(q.x))) * (1.0 - smoothstep(.0030, .0030 + aa, abs(q.y))) * .45 * hBlush); }
+    // 眼睛：横长的杏眼，上睫毛压住一点虹膜，外眼角略垂。虹膜从上到下由深褐到琥珀再到亮金
+    vec2 S = vec2(.0272, .0150), e = (vec2(abs(f.x) - .0450, f.y + .0150)) / S; float ae = aa / S.y;
+    float cu = mix(-.42 + .42 * e.x * e.x, .30 - .85 * e.x * e.x, hJoy), up = mix(cu, .94 - .66 * e.x * e.x - .16 * e.x, op), lo = mix(cu, -.96 + .66 * e.x * e.x - .06 * e.x, sqrt(op));
     float in_ = smoothstep(-ae, ae, up - e.y) * smoothstep(-ae, ae, e.y - lo) * (1.0 - smoothstep(1.02, 1.02 + ae, abs(e.x))) * smoothstep(.05, .16, op);
-    vec2 g = vec2(e.x * sd, e.y) - hGaze; float ir = length(g / vec2(.74, .88));
-    vec3 white = vec3(.93, .90, .84) * mix(.72, 1.0, smoothstep(.02, .55, up - e.y)), iris = mix(vec3(.045, .018, .010), vec3(.33, .135, .045), smoothstep(.25, -.75, g.y));
-    iris = mix(iris, vec3(.018, .008, .006), 1.0 - smoothstep(.44, .44 + ae * 1.5, length(g / vec2(.70, .80)))); iris = mix(iris, vec3(.022, .009, .006), smoothstep(.86, .90, ir));
+    vec2 g = vec2(e.x * sd, e.y - .02) - hGaze; float ir = length(g / vec2(.565, 1.05)), an = atan(g.y, g.x * 1.2);
+    vec3 white = vec3(.95, .92, .88) * mix(vec3(.66, .60, .70), vec3(1.0), smoothstep(.02, .50, up - e.y));
+    vec3 iris = mix(vec3(.90, .52, .095), mix(vec3(.62, .205, .016), vec3(.105, .024, .010), smoothstep(-.05, .72, g.y)), smoothstep(-.82, -.12, g.y));
+    iris = mix(iris, vec3(1.0, .72, .26), smoothstep(.55, 1.0, sin(an * 13.0 + 2.0 * sin(an * 5.0))) * smoothstep(.40, .62, ir) * smoothstep(.96, .74, ir) * smoothstep(.35, -.35, g.y) * .55 * smoothstep(.10, .03, ae));
+    iris = mix(iris, vec3(1.0, .80, .36), (1.0 - smoothstep(.0, .34, length((g - vec2(.0, -.60)) / vec2(1.3, .8)))) * .55);
+    iris = mix(iris, vec3(.022, .006, .006), 1.0 - smoothstep(.36, .36 + ae * 1.5, length((g - vec2(.0, .03)) / vec2(.565, .98)))); iris = mix(iris, vec3(.060, .013, .008), smoothstep(.84, .95, ir));
     vec3 eye = mix(iris, white, smoothstep(1.0, 1.0 + ae * 1.4, ir));
     tone = mix(tone, eye, in_);
-    hSpark = in_ * max(1.0 - smoothstep(1.0 - ae * 3.0, 1.0 + ae * 3.0, length((g - vec2(.20, .36)) / vec2(.23, .25))), .75 * (1.0 - smoothstep(1.0 - ae * 5.0, 1.0 + ae * 5.0, length((g - vec2(-.24, -.42)) / vec2(.12, .13)))));
-    float w = .150 * smoothstep(-1.10, -.25, e.x) * smoothstep(1.24, .55, e.x) * mix(.8, 1.0, op) + .010, tipk = smoothstep(1.20, 1.12, e.x) * smoothstep(-1.12, -1.0, e.x);
-    tone = mix(tone, lash, (1.0 - smoothstep(w, w + ae * 1.6, abs(e.y - max(up, mix(cu, .20, op)) - w * .55 - .04 * smoothstep(.80, 1.3, e.x)))) * tipk);
-    tone = mix(tone, vec3(.16, .055, .03), (1.0 - smoothstep(.035, .035 + ae * 1.6, abs(e.y - lo))) * smoothstep(-.35, .35, e.x) * smoothstep(1.0, .86, e.x) * .75 * op);
-    tone = mix(tone, vec3(.34, .13, .075), (1.0 - smoothstep(.028, .028 + ae * 1.6, abs(e.y - (1.30 - .55 * e.x * e.x - .10 * e.x) + (1.0 - op) * .75))) * smoothstep(-.75, -.45, e.x) * smoothstep(.95, .65, e.x) * .55);
-    // 眉、鼻、嘴
-    vec2 b = vec2(abs(f.x) - .0410, f.y - .0225 - hBrow.x * .0065); b.y -= b.x * hBrow.y * .34 - b.x * b.x * 9.0; float bw = .00165 * smoothstep(.0160, .0040, abs(b.x + .0010));
-    tone = mix(tone, vec3(.13, .055, .030), (1.0 - smoothstep(bw, bw + aa, abs(b.y))) * step(abs(b.x), .0158));
-    vec2 n = f - vec2(.0008, -.0508); float nw = .00095 * smoothstep(.0052, .0015, abs(n.x)); tone = mix(tone, vec3(.45, .17, .10), (1.0 - smoothstep(nw, nw + aa, abs(n.y + n.x * n.x * 60.0))) * step(abs(n.x), .0052) * .8);
-    vec2 m = f - vec2(.0, -.0790); float mw = mix(.0105, .0125, hMouth.y), x = m.x / mw, mu = hMouth.x * .0046 * (x * x - .55), ml = mu - hMouth.y * .0115 * (1.0 - x * x), mt = .00115 * smoothstep(1.06, .55, abs(x));
+    hSpark = in_ * max(1.0 - smoothstep(1.0 - ae * 3.0, 1.0 + ae * 3.0, length((g - vec2(.145, .36)) / vec2(.140, .255))), .85 * (1.0 - smoothstep(1.0 - ae * 5.0, 1.0 + ae * 5.0, length((g - vec2(-.225, -.48)) / vec2(.074, .130)))));
+    float w = .235 * smoothstep(-1.15, -.10, e.x) * smoothstep(1.32, .50, e.x) * mix(.7, 1.0, op) + .012, tipk = smoothstep(1.24, 1.14, e.x) * smoothstep(-1.12, -1.0, e.x);
+    float lw = 1.0 - smoothstep(w, w + ae * 1.6, abs(e.y - max(up, mix(cu, .12, op)) - w * .50));
+    tone = mix(tone, mix(vec3(.30, .075, .035), lash, smoothstep(-1.0, -.55, e.x)), lw * tipk);
+    tone = mix(tone, vec3(.30, .090, .050), (1.0 - smoothstep(.030, .030 + ae * 1.6, abs(e.y - lo))) * smoothstep(-.55, .25, e.x) * smoothstep(1.02, .80, e.x) * .75 * op);
+    tone = mix(tone, vec3(.46, .17, .10), (1.0 - smoothstep(.026, .026 + ae * 1.6, abs(e.y - (1.62 - .60 * e.x * e.x - .12 * e.x) + (1.0 - op) * .85))) * smoothstep(-.85, -.45, e.x) * smoothstep(1.02, .60, e.x) * .60);
+    // 眉、鼻、嘴：眉细长、内侧略粗；鼻只点一笔；嘴是一道收着的笑，嘴角加重
+    vec2 b = vec2(abs(f.x) - .0450, f.y - .0222 - hBrow.x * .0065); b.y -= b.x * (hBrow.y * .34 - .06) - b.x * b.x * 5.5; float bw = .00210 * smoothstep(.0350, .0080, abs(b.x + .0070)) * smoothstep(-.0265, -.0160, b.x);
+    tone = mix(tone, mix(vec3(.36, .165, .075), vec3(.225, .085, .040), smoothstep(.0010, -.0012, b.y)), (1.0 - smoothstep(bw, bw + aa, abs(b.y))) * smoothstep(.0285, .0262, abs(b.x)));
+    vec2 n = f - vec2(.0008, -.0500); float nw = .00080 * smoothstep(.0046, .0012, abs(n.x)); tone = mix(tone, tone * vec3(.98, .72, .64), (1.0 - smoothstep(.2, 1.0, length((n - vec2(.0, .0012)) / vec2(.0075, .0040)))) * .55); tone = mix(tone, vec3(.52, .20, .13), (1.0 - smoothstep(nw, nw + aa, abs(n.y + n.x * n.x * 50.0))) * step(abs(n.x), .0046) * .75);
+    vec2 m = f - vec2(.0, -.0795); float mw = mix(.0190, .0168, hMouth.y), x = m.x / mw, mu = hMouth.x * .0048 * (x * x - .55), ml = mu - hMouth.y * .0118 * (1.0 - x * x), mt = .00088 * smoothstep(1.06, .85, abs(x)) + .00050 * smoothstep(.70, .96, abs(x)) * smoothstep(1.06, 1.0, abs(x));
     float mi = smoothstep(-aa, aa, mu - m.y) * smoothstep(-aa, aa, m.y - ml) * step(abs(x), 1.0) * step(.04, hMouth.y);
     tone = mix(tone, mix(vec3(.30, .045, .035), vec3(.74, .20, .15), smoothstep(.0008, -.0008, length(m - vec2(0.0, ml * 1.05 - .0045 * hMouth.y)) - .0062 * hMouth.y)), mi);
-    tone = mix(tone, vec3(.27, .070, .042), max((1.0 - smoothstep(mt, mt + aa, abs(m.y - mu))), (1.0 - smoothstep(mt, mt + aa, abs(m.y - ml))) * step(.04, hMouth.y)) * step(abs(x), 1.06));
+    tone = mix(tone, vec3(.34, .080, .055), max((1.0 - smoothstep(mt, mt + aa, abs(m.y - mu))), (1.0 - smoothstep(mt, mt + aa, abs(m.y - ml))) * step(.04, hMouth.y)) * step(abs(x), 1.06));
     base = tone;
   }`;
+// 头相对原始尺寸收小的比例，和 m4_hero.py 的 HEAD 一致；收缩的中心在颌下 (0, .010, 1.178)
+const HEAD = [.855, .915, .900];
+// 头发的高光：一圈锯齿状的亮带，按静止时的位置画在头顶偏下，背光时没有
+const SHINE = `
+  { vec3 q = (wbO - vec3(0.0, .010, 1.178)) / vec3(${HEAD}) - vec3(0.0, .002, .122); float az = atan(q.x, -q.y), n1 = wbSnN(vec2(az * 13.0, 3.0)), n2 = wbSnN(vec2(az * 38.0, 9.0)), h = q.z - .084 - .010 * sin(az * 2.0 + .6) - .006 * n1, w = .003 + .026 * n1 * n1 + .010 * n2;
+    float band = (1.0 - smoothstep(w * .55, w, abs(h))) * step(.0, dot(wbON, q)) * smoothstep(.34, .62, wbSnN(vec2(az * 3.1, 17.0))); c = mix(c, vec3(1.0, .985, .92) * max(wbMid, wbLight), band * .60 * (1.0 - occ) * smoothstep(.0, .35, dot(N, wbSunDir) + .15) * mix(.35, 1.0, wbVis(P + wbSunDir * .9, N))); }`;
 const LOOKS = { // 眼睑张开、笑眼、嘴角、张口、眉高、眉梢斜度、腮红
-  calm: [1, 0, .45, 0, 0, 0, .55], smile: [1, 0, 1, 0, .15, .05, .65], happy: [1, 0, 1, .75, .35, .1, .8], joy: [.02, 1, 1, .9, .5, .1, .95], soft: [.62, 0, .8, 0, .1, .1, .75], closed: [.02, .15, .5, 0, .1, 0, .6],
+  calm: [.96, 0, .72, 0, 0, 0, .55], smile: [1, 0, 1, 0, .15, .05, .65], happy: [1, 0, 1, .75, .35, .1, .8], joy: [.02, 1, 1, .9, .5, .1, .95], soft: [.62, 0, .8, 0, .1, .1, .75], closed: [.02, .15, .5, 0, .1, 0, .6],
   focus: [.80, 0, .1, 0, -.35, -.25, .5], effort: [.55, 0, -.25, .25, -.6, -.45, .7], surprise: [1.12, 0, .1, .8, 1, .25, .5], awe: [1.08, 0, .55, .35, .8, .2, .65],
 };
 // 帆布的抖动：后缘按 sway 权重起伏，飞得越快抖得越急；描边材质用同一段，线和面不会错开
@@ -166,7 +176,7 @@ export async function createHero(ctx) {
 
   // 材质：在资产自带参数上加主角专用的上色
   const U = { hOpen: { value: new THREE.Vector2(1, 1) }, hJoy: { value: 0 }, hGaze: { value: new THREE.Vector2() }, hMouth: { value: new THREE.Vector2(.45, 0) }, hBrow: { value: new THREE.Vector2() }, hBlush: { value: .55 } }, R = { hTime: { value: 0 }, hFlut: { value: new THREE.Vector2(.006, 7) }, hRoll: { value: 1 } };
-  const SKIN = { MAT_Hero_Skin: { body: 'float hSpark = 0.0;' + FACE, tail: TONE('1.66', '1.22', '.98', .12, .035) + 'c = mix(c, vec3(1.0, .985, .95) * max(wbMid, wbLight * .85), hSpark);', uniforms: U }, MAT_Hero_Hair: { tail: TONE('1.46', '1.24', '1.10', .16) }, MAT_Hero_Cloth: { tail: TONE('1.40', '1.22', '1.08'), sway: false, project: YIELD },
+  const SKIN = { MAT_Hero_Skin: { body: 'float hSpark = 0.0;' + FACE, tail: TONE('1.72', '1.25', '1.08', .12, .035) + 'c = mix(c, vec3(1.0, .985, .95) * max(wbMid, wbLight * .85), hSpark);', uniforms: U }, MAT_Hero_Hair: { tail: TONE('1.62', '1.24', '1.06', .26) + SHINE }, MAT_Hero_Cloth: { tail: TONE('1.40', '1.22', '1.08'), sway: false, project: YIELD },
     MAT_Hero_Sail: { tail: TONE('1.66', '1.44', '1.22', .10) + 'c += tx.rgb * wbTint * wbLight * vec3(.34, .26, .16) * smoothstep(.10, .60, dot(N, -wbSunDir)) * wbVis(P + wbSunDir * .9, -N);', vert: RIPPLE, uniforms: R, sway: false }, MAT_Hero_Bamboo: { tail: TONE('1.40', '1.20', '1.05') } }; // 帆布背光面透一层暖光
   const piece = n => sk.meshes.filter(m => m.name.startsWith(n + '/')), ribs = piece('HERO_rib'), sails = piece('HERO_sail'), bundle = piece('HERO_bundle');
   const LINE = { MAT_Hero_Skin: .75, MAT_Hero_Hair: .85, MAT_Hero_Cloth: .95, MAT_Hero_Sail: .9, MAT_Hero_Bamboo: .7 }, lines = {};
@@ -176,7 +186,7 @@ export async function createHero(ctx) {
       if (own.vert && !v.includes(own.vert)) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + own.vert); if (own.project) v = v.replace('#include <project_vertex>', '#include <project_vertex>\n' + own.project); s.vertexShader = v; }; };
   for (const m of sk.meshes) {
     const id = m.name.split('/').pop(), own = { ...SKIN[id], ...(bundle.includes(m) ? { vert: ROLL } : {}) }; m.material = paintMaterial({ name: id, ...pack.doc.materials[id], ...own }); extend(m.material, own, 'wb-hero-' + id);
-    const line = lines[own.vert || id] = outlineMaterial({ width: LINE[id] || .9, color: id === 'MAT_Hero_Skin' ? '#5A3426' : '#3A2620' }); extend(line, own.project ? { ...own, project: YIELD.replace('if (aAux.z > .002)', '').replace('aAux.z * .1', '(aAux.z * .1 + .03)') } : own, 'wb-hero-line'); // 布料的描边整体往后让 3 厘米：坐下时裙子折得急，里衬的描边会从裙面透出来，成一块块黑斑
+    const line = lines[own.vert || id] = outlineMaterial({ width: LINE[id] || .9, color: { MAT_Hero_Skin: '#6A3A2C', MAT_Hero_Hair: '#7A4A34' }[id] || '#3A2620' }); extend(line, own.project ? { ...own, project: YIELD.replace('if (aAux.z > .002)', '').replace('aAux.z * .1', '(aAux.z * .1 + .03)') } : own, 'wb-hero-line'); // 布料的描边整体往后让 3 厘米：坐下时裙子折得急，里衬的描边会从裙面透出来，成一块块黑斑
     const o = new THREE.SkinnedMesh(m.geometry, line); o.bind(m.skeleton, m.bindMatrix); o.name = m.name + '/轮廓'; o.frustumCulled = false; o.castShadow = false; m.add(o);
   }
 
@@ -574,10 +584,12 @@ for (let j = 0; j < 3; j++) for (const [bone, z] of [[sa[j], 1], [sb[j], -1]]) {
   // 第一视角：主画面里把头和头发收成脖子里的一个点，身子、手、翅膀照常看得见；影子和水里的倒影还是整个人
   const hush = { on: false, frame: -1 }, inHead = sk.skeleton.bones.map((b, i) => { for (let q = b; q; q = q.parent) if (q === B.head) return i; return -1; }).filter(i => i >= 0), neck = V(), e1 = V(), e2 = V();
   const tuck = (r, s, cam) => { if (!hush.on || cam !== ctx.camera || hush.frame === r.info.render.frame) return; hush.frame = r.info.render.frame; neck.setFromMatrixPosition(B.head.matrixWorld); const m = sk.skeleton.boneMatrices; for (const i of inHead) { m.fill(0, i * 16, i * 16 + 16); m[i * 16 + 12] = neck.x; m[i * 16 + 13] = neck.y; m[i * 16 + 14] = neck.z - .06; m[i * 16 + 15] = 1; } if (sk.skeleton.boneTexture) sk.skeleton.boneTexture.needsUpdate = true; };
+  // 头上戴的东西（面镜）是按原来的头做的，挂在这里就跟着头一起收小
+  const crown = new THREE.Object3D(); crown.name = 'crown'; crown.scale.set(...HEAD); crown.position.set(0, 0, -.002 * (1 - HEAD[2])); B.head.add(crown);
   return {
     peek(on) { if (on === hush.on) return; hush.on = on; if (on) group.traverse(o => { if (o.isSkinnedMesh) o.onBeforeRender = tuck; else if (o.isMesh && !o.userData.seen) { let q = o; while (q && q !== B.head && q !== B.chest) q = q.parent; if (q) o.userData.tucked = o.layers.mask; o.userData.seen = true; } }); group.traverse(o => { if (o.userData.tucked !== undefined) { if (on) o.layers.set(2); else o.layers.mask = o.userData.tucked; } }); }, // 面镜，还有插在背后的花枝、伞：扭头时会怼到眼前，一起收起来
     eyes: (out = V()) => { const e = B.head.matrixWorld.elements; return out.set(e[12], e[13], e[14]).addScaledVector(e1.set(-e[4], -e[5], -e[6]).normalize(), .085).addScaledVector(e2.set(e[8], e[9], e[10]).normalize(), .13); },
-    group, height: 1.45, update, carry, bones: B, meshes: sk.meshes, expressions: Object.keys(LOOKS), actions: Object.keys(ACTS),
+    group, height: 1.45, update, carry, bones: { ...B, head: crown }, meshes: sk.meshes, expressions: Object.keys(LOOKS), actions: Object.keys(ACTS),
     setExpression(name) { if (name && !LOOKS[name]) throw new Error('没有这个表情：' + name); face = name || null; },
     debug: () => ({ ph, w: { ...w }, feet, cur, I, hips: hips.clone(), strands, foldX, grips, strain, aimZ }), palm: (i, out = V()) => { const g = grips[i], L = SIDES[i]; L.hand.getWorldQuaternion(q4); return out.set(0, 0, -1).applyQuaternion(q4.multiply(q5.copy(L.C).invert())).multiplyScalar(PALM).add(gW.setFromMatrixPosition(L.hand.matrixWorld)); },
   };

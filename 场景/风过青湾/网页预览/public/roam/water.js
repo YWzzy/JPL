@@ -121,7 +121,7 @@ export function buildWater({ gl, scene, camera, world, terrain, land, coast = nu
         // 岸边的白沫：近看只在不到一米深的地方，一道道往岸上推；远看放宽，海岸线才看得出来（depth 1 = 38 米）
         float wide = smoothstep(90.0, 700.0, d), swash = depth * 38.0 + sin(t * .5 + p.x * .02 + p.y * .03) * mix(.22, .75, wide) + (n - .5) * .5, surf = (1.0 - smoothstep(mix(.10, 1.1, wide), mix(.85, 5.7, wide), swash)) * wbCut2(mix(texture2D(wbBrush, p / 6.5 + t * .010).r, n, wide), .49); c = mix(c, white, surf * .85);
         c = mix(c, white, max(wbRingLines(p) * .62, wbBathe(p)) * .85);
-        vec2 nb = vec2(texture2D(wbBrush, p * .05 + t * .012).r, texture2D(wbBrush, p.yx * .05 - t * .014).r) - .5; if (foot < 1.0) nb = mix((vec2(texture2D(wbBrush, p * .62 + t * .030).r, texture2D(wbBrush, p.yx * .62 - t * .034).r) - .5) * 1.25, nb, foot); vec3 N = normalize(vec3(nb * .7, 1.0)); // 近处的反光碎成小片，不是一整块白
+        vec2 nb = vec2(texture2D(wbBrush, p * .05 + t * .012).r, texture2D(wbBrush, p.yx * .05 - t * .014).r) - .5; if (foot < 1.0) nb = mix((vec2(texture2D(wbBrush, p * .62 + t * .030).r, texture2D(wbBrush, p.yx * .62 - t * .034).r) - .5) * 1.25, nb, foot); { float wideK = smoothstep(180.0, 800.0, d); if (wideK > .0) { vec2 r1 = mat2(.80, .60, -.60, .80) * p; nb = mix(nb, (vec2(texture2D(wbBrush, r1 / 173.0 + t * .003).r + texture2D(wbBrush, r1.yx / 61.0 - t * .006).r, texture2D(wbBrush, q / 211.0 - t * .003).r + texture2D(wbBrush, q.yx / 47.0 + t * .006).r) - 1.0) * .62, wideK); } } /* 远处换成转了角度的大波纹：二十米一格的小波纹铺到海平线会排成一条条线 */ vec3 N = normalize(vec3(nb * .7, 1.0)); // 近处的反光碎成小片，不是一整块白
         c += wbSunCol * smoothstep(.35, .7, pow(max(dot(reflect(-V, N), wbSunDir), 0.0), 60.0)) * vis * (1.0 - smoothstep(2500.0, 9000.0, d)) * .8;
         c += wbFireGlint(vP, V, normalize(vec3(nb * vec2(.34, .34), 1.0)), 22.0) * (.30 + 1.5 * smoothstep(.50, .72, s * .6 + b * .4)) * .55; // 花火在海面上碎成一条光路
         gl_FragColor = vec4(wbHaze(c, vP, cameraPosition), 1.0);
@@ -168,7 +168,9 @@ export function buildWater({ gl, scene, camera, world, terrain, land, coast = nu
     // 在主画面之前调用：把相机沿水面翻到水下再拍一张（shoot）
     // 每两帧拍一次：水面取倒影时用的是拍摄那一刻的相机矩阵，隔一帧看不出来
     // 雨天路上积了水，另拍一张以路面为镜面的（wet），给 light.js 的水洼用。河湖就在旁边时两张轮流拍，加起来不比平时多画
+    idle: false, // 镜头附近没有东西用得上倒影时由外面置真（kamakura.js）
     renderMirror(now = true) {
+      if (api.idle) { has = street = false; shared.wbMirrorOn.value = 0; light.wbPoolAt.value.set(0, 0, 0, 0); return; }
       if (!now && (has || street)) return; findWater(); shared.wbMirrorOn.value = has && quality > 0 ? 1 : 0; street = quality > 0 && api.onStreet(); if (!street) light.wbPoolAt.value.set(0, 0, 0, 0); if (!has && !street || quality <= 0) return;
       beat = (beat + 1) % 2; if (street && beat) { shoot(pave.n, pave.d, wet, light.wbPoolMat.value, quality * .7, 260); /* 街面高低差几厘米，贴着镜面那一层切掉，不然从底下看满眼是石板的底 */ light.wbPoolAt.value.set(pave.n.x, pave.n.y, pave.n.z, pave.d); light.wbPoolMap.value = wet.texture; } else if (has) { shoot(UP, z, target, shared.wbMirrorMat.value, quality, coast ? 16000 : 6000); shared.wbMirrorZ.value = z; }
     },

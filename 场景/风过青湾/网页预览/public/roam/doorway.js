@@ -12,7 +12,7 @@ const MORE = { // rooms.json 里没登记正门的房型。leaf：门扇横向�
 // 一种房型的正门：位置、尺寸、怎么开，开了以后人从哪一段走（gaps：[中线, 半宽]）
 export function doorOf(kind, open = []) {
   const o = open.find(q => q[0] !== 'win' && Math.abs(q[3] + Math.PI / 2) < .3), d = MORE[kind] || (o && { x: o[1], y: o[2], w: o[4], z: o[5], h: o[6], how: o[0] === 'lattice' ? 'pair' : 'hinge' }); if (!d) return null;
-  const e = d.w / 2, D = { kind, leaf: [-e, e], band: REACH, clear: /^(Shop|Flat)/.test(kind) /* 透明玻璃：从屋里看得见街上；民家的是磨砂的 */, top: 0, sill: d.z, slide: e - .02, ...d, e };
+  const e = d.w / 2, D = { kind, leaf: [-e, e], band: REACH, clear: /^(Shop|Hon|Flat)/.test(kind) /* 透明玻璃：从屋里看得见街上；民家的是磨砂的 */, top: 0, sill: d.z, slide: e - .02, ...d, e };
   D.gaps = D.how === 'pair' ? [[-e / 2 - .01, e / 2 - .01], [e / 2 + .01, e / 2 - .01]] : D.how === 'barn' ? [[(D.leaf[0] + D.slide - e) / 2, (D.leaf[0] + D.slide + e) / 2]] : [[D.how === 'hinge' ? -.03 : 0, e - .05]]; return D;
 }
 

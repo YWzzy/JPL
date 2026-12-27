@@ -195,12 +195,13 @@ export async function createHorses(ctx) {
   ctx.interact?.add({ label: () => '摸摸' + cand.name, pos: () => cand && headAt.set(cand.x + sin(cand.yaw) * .88 * cand.scale, cand.y - cos(cand.yaw) * .88 * cand.scale, cand.z + (cand.graze > .5 ? .9 : 1.35)), radius: 1.6, when: calm, action: h => { const q = cand; q.st = 'pet'; q.tm = 4.6; q.loved = 0; q.noticed = 1; h?.act?.('touch', 4.2, headAt.clone(), q.kin.stroke(0, hero.pos, { sink: .006, pace: .5 })); } });
 
   // ———————————————————————————————— 每帧 ————————————————————————————————
+  let mirrored = false; // 有人骑着的时候马也进倒影，不然水里只映出一个悬空的人
   const view = new THREE.Frustum(), M = new THREE.Matrix4(), eye = camera.position; group.traverse(o => { if (o.isMesh && ctx.NO_MIRROR !== undefined) o.layers.set(ctx.NO_MIRROR); });
   const api = { group, all, reins, AT, enter, leave, get own() { return own; }, get mine() { return mine; }, get cand() { return cand; }, find: name => all.find(q => q.name === name || q.kindName === name), G, R,
     // 人不从马身上穿过去
     push(pos, rad = .27) { let was = false; for (const q of all) { if (q === own) continue; const dx = pos.x - q.x, dy = pos.y - q.y; if (abs(dx) > 2 || abs(dy) > 2 || pos.z > q.z + 1.7) continue; const c = sin(q.yaw), s = -cos(q.yaw), a = clamp(dx * c + dy * s, -.52 * q.scale, .50 * q.scale), ex = dx - c * a, ey = dy - s * a, d = hypot(ex, ey) || .01, W0 = .25 * q.scale + rad; if (d < W0) { pos.x += ex / d * (W0 - d); pos.y += ey / d * (W0 - d); was = true; } } return was; },
     update(dt, t) {
-      dt = min(dt, .1); view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let low = 3.2; cand = null;
+      dt = min(dt, .1); view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let low = 3.2; cand = null; if (mirrored !== !!own) { mirrored = !!own; group.traverse(o => { if (o.isMesh) mirrored ? o.layers.enable(0) : o.layers.disable(0); }); }
       all.forEach((q, k) => {
         const kin = q.kin, d = hypot(q.x - hero.pos.x, q.y - hero.pos.y), e = hypot(q.x - eye.x, q.y - eye.y, q.z - eye.z); kin.tick = (kin.tick | 0) + 1; if (q !== own && d < low && abs(hero.pos.z - q.z) < 1.5) { low = d; cand = q; }
         if (q !== own) { const every = e < 30 ? 1 : e < 80 ? 2 : 5; q.acc = (q.acc || 0) + dt; if (kin.tick % every === 0) { think(q, min(q.acc, .12)); q.acc = 0; } if (d > 240 && !inside(q.x, q.y, 1.6) && !(kin.tick % 60)) { q.moveTo(...q.home); q.st = 'graze'; q.tm = 10; } } // 人走远了，马自己回马场

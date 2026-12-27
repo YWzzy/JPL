@@ -4,13 +4,15 @@ import { get } from '../bin.js';
 
 // 通用手绘材质：贴图 × 顶点色，过三档明暗和空气透视。支持实例、蒙皮、随风摆动、夜里发光。
 // 网格属性（资产包里自带）：aCol 顶点色倍率（开方编码，0–4）、aAux = (occ 遮蔽, wear 磨损, sway 摆动量, 备用)。
+// 拍宣传片用的画质：地址加 ?hq=1，近景精细模型摆得更多更远，草更密，影子更细。平时玩不开
+export const HQ = new URLSearchParams(globalThis.location?.search || '').get('hq') === '1';
 const texURL = new URL('../assets/m4/tex/', import.meta.url), cache = new Map();
 const flat = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
 export const WHITE = flat(255, 255, 255), GREY = flat(128, 128, 128);
 // 立即返回贴图，图片随后填进来（userData.ready 等它）。用 ImageBitmap：解码在别的线程做，传给显卡时主线程不停顿；传完就把内存里那份放掉
 export function tile(file, srgb) {
   const key = file + srgb; if (cache.has(key)) return cache.get(key);
-  const t = new THREE.Texture(); t.name = file; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  const t = new THREE.Texture(); t.name = file; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = HQ ? 16 : 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.onUpdate = () => { t.userData.sent = true; t.image?.close?.(); };
   t.userData.ready = get(file, texURL).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
     .catch(e => { console.warn(`贴图 ${file} 没有载入，先用${srgb ? '白' : '灰'}色顶替：`, e); const v = srgb ? 255 : 128; return createImageBitmap(new ImageData(new Uint8ClampedArray([v, v, v, 255]), 1, 1)); }).then(im => { t.image = im; t.needsUpdate = true; return im; });

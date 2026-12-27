@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { ground, groundGLSL } from './ground.js';
 import { bindLight, lightGLSL } from './light.js';
 import { siteGLSL, bloomGLSL } from './land.js';
 import { tile } from './paint.js';
 import { loadTile, meanColor } from '../flora.js';
 import { fetchBin, get } from '../bin.js';
 import { approaches, makeMounds } from './mounds.js';
+import { bind as bindReal, skyGLSL } from './kamakura/look.js';
 
 // 富士山及周边的地形：接在旧地图东北，隔着一片海湾。数据由 scripts/m5_fuji.py 生成（assets/fuji/）。
 // 这里做三件事：把 terrain 的高度、水面、坡向扩到新区域（走路、飞行、倒影、碰撞都读它，不用各自改）；画山和原野；画湖。
@@ -27,10 +29,10 @@ export async function loadFuji({ terrain, site, world }) {
     return u >= v ? a + (H[o + 1] - a) * u + (d - H[o + 1]) * v : a + (d - H[o + n]) * u + (H[o + n] - a) * v;
   };
   if (doc.tunnels?.length) approaches(f, bare);
-  // 湖面：从湖心往外漫，漫到岸坎为止。记下每一格属于哪个湖
+  // 湖面：从湖岸一圈低于水面的格子往里漫（湖心可能是半岛），漫到岸坎为止。记下每一格属于哪个湖
   const lakeOf = new Uint8Array(n * n);
   doc.lakes.forEach((L, id) => {
-    const c = L.shape.reduce((a, p) => [a[0] + p[0] / L.shape.length, a[1] + p[1] / L.shape.length], [0, 0]), at = Math.round((c[1] - y0) / cell) * n + Math.round((c[0] - x0) / cell), todo = [at]; lakeOf[at] = id + 1;
+    const todo = L.shape.map(p => Math.round((p[1] - y0) / cell) * n + Math.round((p[0] - x0) / cell)).filter(o => H[o] < L.level); for (const o of todo) lakeOf[o] = id + 1;
     while (todo.length) { const o = todo.pop(); for (const s of [1, -1, n, -n]) { const p = o + s, px = x0 + p % n * cell, py = y0 + Math.floor(p / n) * cell; if (!lakeOf[p] && H[p] < L.level + .1 && px > L.box[0] - 20 && px < L.box[2] + 20 && py > L.box[1] - 20 && py < L.box[3] + 20) { lakeOf[p] = id + 1; todo.push(p); } } }
   });
   const NONE = terrain.NONE, water = (x, y) => {
@@ -77,12 +79,12 @@ function grassWindow(f, terrain, old, T) {
   f.oldGreen = (x, y) => { const [p, i] = tone(x, y); return (p[i + 1] - Math.max(p[i], p[i + 2])) / 255; };
   // 路段按 280 米格子存好，铺路面时只翻附近的
   const near = new Map(); for (const r of f.roads) { const w = r.w / 2 + (r.walk || 0) - .5; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], k = Math.floor(a[0] / 280) * 4096 + Math.floor(a[1] / 280); if (!near.has(k)) near.set(k, []); near.get(k).push([a[0], a[1], b[0], b[1], w]); } }
-  const pads = ['登山公路', '富士宫口登山公路'].map(n => f.roads.find(r => r.town === n)).filter(Boolean).map(r => [...r.p.at(-1), 23]);
+  const pads = ['登山公路', '富士宫口登山公路'].map(n => f.roads.find(r => r.town === n)).filter(Boolean).map(r => [...r.p.at(-1), 23]); f.bald = pads; // 后来的模块（shores.js）也能往里加不长草的圈
   for (const { x, y, yaw: a, w } of f.mounds?.all || []) for (let u = -1; u < 1.5; u += 1.2) for (let v = -w / 2 - 1.4; v <= w / 2 + 1.4; v += 1.8) pads.push([x + Math.cos(a) * u - Math.sin(a) * v, y + Math.sin(a) * u + Math.cos(a) * v, 2.0]); // 隧道洞里不长草
   // 新仓山的铺地、观景台、山脚停车场（m5_pagoda.py 的 pagoda_ground）下面不长草。坐标同塔：x 向东、y 背着富士山
   for (const [o, x0, x1, y0, y1] of [[f.pagoda, -10, 33, -15, 13], [f.pagoda, -27, 47, 18, 27.5], [f.parking, -12.5, 14.5, -8, 8]]) if (o) { const c = Math.cos(o.yaw), s = Math.sin(o.yaw); for (let a = x0 + 2; a < x1; a += 2) for (let b = y0 + 2; b < y1; b += 2) pads.push([o.x + a * c - b * s, o.y + a * s + b * c, 2.2]); }
   // 景点：场地里只有草坪长草。lawn 是半米一格的位图；自带地面的场地（池子、瀑布）草面高度也从它来，不跟着藏在底下的地形
-  const lots = Object.values(f.sights || {}).map(o => { const L = o.lawn, bits = L && Uint8Array.from(atob(L.bits), q => q.charCodeAt(0)), c = Math.cos(o.yaw), n = Math.sin(o.yaw), [x0, x1, y0, y1] = o.box; return { x: o.x, y: o.y, r: Math.hypot(x1 - x0, y1 - y0) / 2 + Math.hypot(x0 + x1, y0 + y1) / 2 + 3, at(x, y) { const u = (x - o.x) * c + (y - o.y) * n - x0, v = -(x - o.x) * n + (y - o.y) * c - y0; if (u < -.5 || v < -.5 || u > x1 - x0 + .5 || v > y1 - y0 + .5) return null; if (!L) return NaN; const i = Math.floor(u * 2), j = Math.floor(v * 2); for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= L.nu || J >= L.nv) return NaN; const k = J * L.nu + I; if (!(bits[k >> 3] >> (k & 7) & 1)) return NaN; } if (!L.z) return Infinity; const z = L.z[Math.min(j >> 2, (L.nv >> 2) - 1) * (L.nu >> 2) + Math.min(i >> 2, (L.nu >> 2) - 1)]; return z === null ? NaN : o.z + z; } }; });
+  const lots = Object.values(f.sights || {}).map(o => { const L = o.lawn, bits = L && Uint8Array.from(atob(L.bits), q => q.charCodeAt(0)), c = Math.cos(o.yaw), n = Math.sin(o.yaw), [x0, x1, y0, y1] = o.box; return { x: o.x, y: o.y, r: Math.hypot(x1 - x0, y1 - y0) / 2 + Math.hypot(x0 + x1, y0 + y1) / 2 + 3, at(x, y) { const u = (x - o.x) * c + (y - o.y) * n - x0, v = -(x - o.x) * n + (y - o.y) * c - y0; if (u < -.5 || v < -.5 || u > x1 - x0 + .5 || v > y1 - y0 + .5) return null; if (!L) return NaN; const i = Math.floor(u * 2), j = Math.floor(v * 2); for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= L.nu || J >= L.nv) return NaN; const k = J * L.nu + I; if (!(bits[k >> 3] >> (k & 7) & 1)) return NaN; } if (!L.z) return Infinity; const z = L.z[Math.min(j >> 2, (L.nv >> 2) - 1) * (L.nu >> 2) + Math.min(i >> 2, (L.nu >> 2) - 1)]; return z === null ? NaN : o.z + z; } }; }); f.lots = lots;
   const make = () => { const data = new Float32Array(N * N * 2), land = new Uint8Array(M * M * 4).fill(255), tex = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType), ltex = new THREE.DataTexture(land, M, M); tex.minFilter = tex.magFilter = THREE.NearestFilter; Object.assign(ltex, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true }); return { data, land, tex, ltex }; };
   let front = null, back = null, at = null, homeLand = null, job = null, gl = null;
   // 高度图十六兆，一口气传给显卡会顿一下：每帧传几十行，传齐了再换上
@@ -151,19 +153,15 @@ export const fujiHazeGLSL = `
 
 // 山、原野和地图以外远山的着色。笔触贴图、三档明暗、空气透视都沿用旧地表那一套
 function landMaterials(f, T) {
-  const uniforms = bindLight({ ...f.uniforms, wbBlade: { value: T.blade }, wbStone: { value: T.stone }, wbCliff: { value: T.cliff }, wbCliffMean: { value: T.cliffMean }, wbMeadow: { value: T.meadow }, wbMeadowMean: { value: T.meadowMean }, ...T.site });
+  const uniforms = bindReal({ ...f.uniforms, wbGround: ground, wbStone: { value: T.stone }, wbCliff: { value: T.cliff }, wbCliffMean: { value: T.cliffMean }, wbMeadow: { value: T.meadow }, wbMeadowMean: { value: T.meadowMean }, ...T.site });
   const common = `
     #define WB_POOLS
-    ${lightGLSL}${siteGLSL}${fujiGLSL}${fujiHazeGLSL}
-    uniform sampler2D wbBlade, wbStone, wbCliff, wbMeadow; uniform vec3 wbCliffMean, wbMeadowMean; varying vec3 vP; ${bloomGLSL}
+    ${lightGLSL}${siteGLSL}${groundGLSL}${fujiGLSL}${fujiHazeGLSL}${skyGLSL}
+    // 镜头在镰仓的屏障里（kmIn）：远山不再手绘，压暗成林子的颜色，按写实的空气透视褪进天色
+    vec3 kmFar(vec3 c, vec3 painted, vec3 p) { if (kmIn < .001) return painted; vec3 v = p - cameraPosition; float d = length(v), hi = smoothstep(160.0, 520.0, p.z); vec3 b = mix(vec3(dot(c, vec3(.3, .59, .11))) * vec3(.84, .96, 1.0), c, .34) * mix(.26, .62, hi); return mix(painted, mix(b, kmBase(normalize(vec3(v.xy, abs(v.z) * .3 + .01)), .8), (1.0 - exp(-d / mix(4600.0, 12500.0, hi))) * mix(1.0, .97, kmGrey)), kmIn); }
+    uniform sampler2D wbStone, wbCliff, wbMeadow; uniform vec3 wbCliffMean, wbMeadowMean; varying vec3 vP; ${bloomGLSL}
     float cut(float v, float e) { float w = max(fwidth(v) * .8, .004); return smoothstep(e - w, e + w, v); }
     const mat2 turn = mat2(.78, .62, -.62, .78);
-    // 草地笔触：三个尺度各管一段距离，和旧地表同一张叶形笔触
-    float tufts(vec2 p, float d) {
-      vec3 lay = vec3(1.0 - smoothstep(22.0, 70.0, d), smoothstep(16.0, 60.0, d) * (1.0 - smoothstep(170.0, 420.0, d)), smoothstep(150.0, 400.0, d));
-      float k1 = dot(mix(texture2D(wbBlade, turn * p / 2.3).rgb, texture2D(wbBlade, turn * p / 6.3).rgb, smoothstep(5.0, 18.0, d)), vec3(.33)), k2 = dot(texture2D(wbBlade, turn * p / 27.0 + .37).rgb, vec3(.33)), k3 = dot(texture2D(wbBlade, turn * p / 96.0 + .11).rgb, vec3(.33)), ks = dot(vec3(k1, k2, k3), lay) / max(lay.x + lay.y + lay.z, .01) / .188;
-      return 1.0 + (smoothstep(1.02, 1.16, ks) * .34 - smoothstep(.98, .84, ks) * .26) * (1.0 - .45 * smoothstep(900.0, 3000.0, d));
-    }
     // 林冠：一团一团的叶簇，深、中、浅三档；针叶偏青，落叶偏黄绿，零星几片新叶
     vec3 canopy(vec2 p, float d, out float bump) {
       float a = texture2D(wbStone, p / 41.0).r, b = texture2D(wbStone, turn * p / 113.0 + .3).r, e = texture2D(wbStone, p / 330.0 + .6).r, v = mix(mix(a, b, smoothstep(300.0, 1400.0, d)), e, smoothstep(1500.0, 5200.0, d) * .6);
@@ -202,47 +200,49 @@ function landMaterials(f, T) {
         #define RAD(tex, n, len) textureGrad(tex, vec2(ang * n, r / len), gx * vec2(n, 1.0 / len), gy * vec2(n, 1.0 / len)).r
 
         // —— 草地、田、草原 ——
-        vec3 g = wbMeadowTone(vec3(.098, .350, .024), p); float tf = tufts(p, d); g *= tf * mix(vec3(1.0), clamp(texture2D(wbMeadow, mat2(.8, .6, -.6, .8) * p / 173.0 + .31).rgb / wbMeadowMean, .6, 1.5), .45);
-        g = mix(g, mix(vec3(.150, .150, .050), vec3(.215, .165, .075), smoothstep(.42, .60, wbN2(p / 60.0))) * tf, smoothstep(1250.0, 1900.0, zr)); // 林线往上是矮灌木和枯草，不是鲜绿草坪
+        vec3 g = wbMeadowTone(vec3(.098, .350, .024), p); vec4 turf = wbTurf(p, d); float tf = 1.0 + (turf.x - .52) * 1.1; g = wbTurfOn(g, turf, d); g *= mix(vec3(1.0), clamp(texture2D(wbMeadow, mat2(.8, .6, -.6, .8) * p / 173.0 + .31).rgb / wbMeadowMean, .6, 1.5), .45);
+        g = mix(g, mix(vec3(.150, .150, .050), vec3(.215, .165, .075), smoothstep(.42, .60, wbN2(p / 60.0))), smoothstep(1250.0, 1900.0, zr)); g = mix(g, wbTurfOn(g, turf, d), smoothstep(1250.0, 1900.0, zr) * .8); // 林线往上是矮灌木和枯草，不是鲜绿草坪
         float flatK = smoothstep(.17, .10, length(sl)), farm = flatK * smoothstep(900.0, 760.0, zr) * smoothstep(5.0, 9.0, z) * smoothstep(.40, .47, wbN2(p / 610.0 + 4.0) * .7 + wbN2(p / 170.0) * .3) * (1.0 - moor) * smoothstep(300.0, 1300.0, p.x - fjBox.x);
         if (farm > .01) { // 田块：长短不一的格子，带田埂
           float face = floor(wbN2(p / 830.0 + 1.7) * 4.0) * .55; vec2 a = mat2(cos(face), sin(face), -sin(face), cos(face)) * p / vec2(84.0, 50.0); a.x += floor(a.y) * .37; vec2 id = floor(a), fr = abs(fract(a) - .5); float h1 = wbH2(id), row = texture2D(wbStone, (turn * p) * vec2(.02, .22)).r;
           vec3 c = h1 < .30 ? vec3(.150, .370, .045) : h1 < .52 ? vec3(.260, .400, .062) : h1 < .60 ? vec3(.390, .380, .110) : h1 < .92 ? vec3(.080, .250, .050) : vec3(.270, .215, .100);
           if (wbYear.x < .999) { bool rice = h1 < .60; c = mix(c, rice ? vec3(.085, .300, .040) : c * vec3(.75, .86, .85), wbYear.y); c = mix(c, h1 < .52 ? vec3(.560, .400, .085) : h1 < .60 ? vec3(.420, .310, .130) : c * vec3(1.35, .92, .75), wbYear.z); c = mix(c, h1 < .60 ? vec3(.330, .255, .155) : h1 < .92 ? vec3(.150, .200, .080) : vec3(.250, .185, .115), wbYear.w); } // 水稻夏绿秋黄，割了剩稻茬；菜地冬天还有些绿
-          c *= mix(1.0, .82 + .36 * cut(row, .5), (1.0 - smoothstep(400.0, 1600.0, d))) * mix(1.0, tf, .5); float bankK = max(cut(fr.x + tooth * .02, .478), cut(fr.y + tooth * .02, .462)); c = mix(c, wbGrassYear(vec3(.215, .290, .080), p), bankK); g = mix(g, c, cut(farm + big * .15, .5));
+          c *= mix(1.0, .82 + .36 * cut(row, .5), (1.0 - smoothstep(400.0, 1600.0, d))); c = mix(c, wbTurfOn(c, turf, d), .75); float bankK = max(cut(fr.x + tooth * .02, .478), cut(fr.y + tooth * .02, .462)); c = mix(c, wbGrassYear(vec3(.215, .290, .080), p), bankK); g = mix(g, c, cut(farm + big * .15, .5));
         }
-        vec3 dry = mix(vec3(.440, .305, .098), vec3(.560, .420, .165), smoothstep(.40, .62, wbN2(p / 120.0) + wide * .4)) * mix(1.0, tf, .9); dry = mix(dry, wbGrassYear(vec3(.245, .300, .070), p), smoothstep(.60, .68, wbN2(p / 47.0 + 2.0) + big * .3) * .7); dry = mix(dry, g, wbYear.y * .62); g = mix(g, dry, cut(moor + big * .5 + tooth * .25, .5));
+        vec3 dry = mix(vec3(.440, .305, .098), vec3(.560, .420, .165), smoothstep(.40, .62, wbN2(p / 120.0) + wide * .4)); dry = wbTurfOn(dry, turf, d); dry = mix(dry, wbGrassYear(vec3(.245, .300, .070), p), smoothstep(.60, .68, wbN2(p / 47.0 + 2.0) + big * .3) * .7); dry = mix(dry, g, wbYear.y * .62); g = mix(g, dry, cut(moor + big * .5 + tooth * .25, .5));
         g = wbBloomFar(g, p, d, wbSiteAt(p).g, (1.0 - town) * smoothstep(1300.0, 1000.0, zr) * smoothstep(2.6, 4.0, z));
-        vec3 street = mix(vec3(.300, .285, .262), vec3(.400, .375, .330), cut(texture2D(wbStone, p / 23.0).r, .5)) * (1.0 + brush * .25); street = mix(street, vec3(.290, .215, .130), cut(wbN2(p / 13.0 + 8.0) + big * .3, .66)); street = mix(street, g * vec3(.93, .90, .92), cut(wbN2(p / 15.0 + 3.0) * .7 + wbN2(p / 5.0) * .3 + big * .3, .495));
-        float townK = cut(town + big * .3, .5); vec3 meadow = g; float paveK = 0.0, lawnK = 1.0 - townK; g = mix(g, street, townK);
+        vec3 street = mix(vec3(.300, .285, .262), vec3(.400, .375, .330), cut(texture2D(wbStone, p / 23.0).r, .5)) * (1.0 + brush * .25); if (town > .02 && d < 520.0) { vec3 gt = d < 60.0 ? wbG2(4.0, p, 4.2) : wbG(3.0, wbGB * p / 23.0) * vec3(.5, 1.0, 1.0) + vec3(.30, 0.0, 0.0); street = mix(street, wbStoneFace(street, vec3(gt.x, .2, .5)), 1.0 - smoothstep(260.0, 520.0, d)); } { vec3 mud = vec3(.300, .225, .140); if (d < 260.0) mud = mix(wbSoilOn(mud, mix(wbG2(1.0, p, 3.0), wbG(1.0, wbGB * p / 12.0), smoothstep(14.0, 70.0, d))), mud, smoothstep(140.0, 260.0, d)); street = mix(street, mud, cut(wbN2(p / 13.0 + 8.0) + big * .3 + tooth * .2, .60)); } street = mix(street, g * vec3(.95, .93, .95), cut(wbN2(p / 15.0 + 3.0) * .66 + wbN2(p / 5.0) * .24 + wbN2(p / 1.9) * .10 + big * .3 + (turf.z - .54) * .25, .455));
+        float townK = cut(town + big * .3 + (wbN2(p / 8.3) - .5) * .34 + (wbN2(p / 2.6) - .5) * .16, .57); vec3 meadow = g; float paveK = 0.0, lawnK = 1.0 - townK; g = mix(g, street, townK);
         if (d < 340.0 && zr < 1300.0 && wbYardBox.w > .5) { // 近处看庭院图：石板、碎石、草坪、泥土各有各的画法，交界用笔触打碎
           vec2 wob = vec2(wbN2(p * 1.7) - .5, wbN2(p * 1.7 + 9.0) - .5) * .34; vec4 y = wbYardAt(p + wob); float fine = 1.0 - smoothstep(16.0, 70.0, d), s5 = texture2D(wbStone, p / 5.3).r, s2 = texture2D(wbStone, p / 1.9 + .3).r, s1 = texture2D(wbStone, p / .74 + .6).r, wildK = step(.93, y.y);
-          vec3 lawn = wbMeadowTone(vec3(.110, .380, .030), p) * mix(1.0, tf, .85) * mix(.93, 1.07, step(.5, fract(p.x * .31 + p.y * .12))); // 草坪推过的一道道
-          vec3 peb = mix(vec3(.300, .290, .275), vec3(.520, .500, .460), cut(mix(s2, s1, fine * .7), .52)) * mix(vec3(1.0), vec3(1.06, .98, .90), cut(s5, .55)); peb *= 1.0 - .30 * fine * (1.0 - cut(s1, .38)); // 碎石：一颗深一颗浅
-          vec3 soil = mix(vec3(.140, .092, .050), vec3(.260, .175, .100), cut(mix(s5, s2, .5), .5)) * (1.0 - .22 * fine * (1.0 - cut(s1, .40)));
+          vec3 lawn = wbTurfOn(wbMeadowTone(vec3(.110, .380, .030), p), vec4(mix(vec3(.52), turf.rgb, .85), turf.w), d) * mix(.93, 1.07, step(.5, fract(p.x * .31 + p.y * .12))); // 草坪推过的一道道
+          vec3 peb = wbStoneOn(vec3(.400, .388, .360) * (1.0 + big * .3), mix(vec3(.42, .45, .5), wbG2(3.0, p, 1.7), fine)); // 碎石：一颗颗画出来的
+          vec3 mudT = mix(vec3(.5, .5, .45), wbG2(1.0, p, 2.6), fine), soil = wbSoilOn(mix(vec3(.150, .100, .056), vec3(.225, .155, .092), s5), mudT), faceT = mix(vec3(.51, .2, .5), wbG2(4.0, p, 2.4), fine);
           vec2 q2 = mat2(.96, .28, -.28, .96) * p, cell = q2 / vec2(.92, .62); cell.x += floor(cell.y) * .43; vec2 id2 = floor(cell), fr2 = abs(fract(cell) - .5); float tone = wbH2(id2), joint = max(cut(fr2.x + (s1 - .5) * .10, .468), cut(fr2.y + (s1 - .5) * .10, .455)) * fine;
-          vec3 slab = mix(vec3(.330, .325, .310), vec3(.480, .455, .410), tone * .55 + s5 * .45) * mix(1.0, .84 + .32 * cut(s2, .5), fine * .7); slab = mix(slab, mix(vec3(.170, .165, .140), meadow * .6, cut(wbN2(p / 2.3), .55)), joint * .85); slab = mix(slab, meadow * vec3(.72, .66, .70), cut(wbN2(p / 1.3 + 5.0) * .6 + s2 * .4, .70) * .55);
+          vec3 slab = mix(vec3(.330, .325, .310), vec3(.480, .455, .410), tone * .55 + s5 * .45); slab = wbStoneFace(slab, faceT); slab = mix(slab, mix(vec3(.170, .165, .140), meadow * .6, cut(wbN2(p / 2.3), .55)), joint * .85); slab = mix(slab, meadow * vec3(.72, .66, .70), cut(wbN2(p / 1.3 + 5.0) * .6 + s2 * .4, .70) * .55);
           // 野地：草、踩秃的土、碎石一片片混着，靠近路的边上有扫不干净的砂
-          float wild = wbWildAt(p); vec3 bare = mix(mix(vec3(.350, .300, .220), vec3(.440, .385, .290), cut(s5, .5)), peb * .92, cut(wbN2(p / 6.0 + 7.0) + (s5 - .5) * .3, .56)); vec3 rough = mix(bare * (1.0 + (s2 - .5) * .22 * fine), meadow * vec3(.95, .93, .95), cut(wild + (s5 - .5) * .45, .42));
-          vec3 lot = lawn; lot = mix(lot, peb, cut(y.z + (s2 - .5) * .35, .5)); lot = mix(lot, soil, cut(y.w + (s5 - .5) * .4, .45)); lot = mix(lot, slab, cut(y.x + (s1 - .5) * .12, .40)); if (y.y < .02 && y.x + y.z + y.w < .1) lot = peb; vec3 near2 = mix(lot, rough, wildK * townK + 0.0); near2 = mix(near2, meadow, wildK * (1.0 - townK));
+          float wild = wbWildAt(p); vec3 bare = mix(wbSoilOn(mix(vec3(.340, .285, .205), vec3(.420, .362, .270), s5), mudT), peb * .92, cut(wbN2(p / 6.0 + 7.0) + (mudT.x - .5) * .4, .56)); vec3 rough = mix(bare, meadow * vec3(.95, .93, .95), cut(wild + (turf.z - .54) * .45, .42)); // 草尖压着泥边
+          vec3 lot = lawn; lot = mix(lot, peb, cut(y.z + (s2 - .5) * .35, .5)); lot = mix(lot, soil, cut(y.w - (turf.z - .54) * .5, .45)); lot = mix(lot, slab, cut(y.x + (s1 - .5) * .12, .40)); if (y.y < .02 && y.x + y.z + y.w < .1) lot = peb; vec3 near2 = mix(lot, rough, wildK * townK + 0.0); near2 = mix(near2, meadow, wildK * (1.0 - townK));
           float fadeY = 1.0 - smoothstep(250.0, 340.0, d); g = mix(g, near2, fadeY); paveK = fadeY * (1.0 - wildK) * cut(y.x + y.z + y.w, .45); lawnK = mix(lawnK, max(1.0 - paveK, 0.0) * mix(1.0, wild, townK * wildK), fadeY); town *= 1.0 - .8 * lawnK * fadeY;
         }
-        float sand = 1.0 - cut(z + big * 3.0 + tooth * 1.2, 2.7); g = mix(g, vec3(.68, .575, .390) * (1.0 + brush * .12), sand * (1.0 - town));
+        float sand = 1.0 - cut(z + big * 3.0 + tooth * 1.2, 2.7); if (sand > 0.0) { vec3 st5 = d < 420.0 ? mix(wbG2(5.0, p, 3.0), wbG(5.0, wbGA * p / 19.0), smoothstep(16.0, 90.0, d)) : vec3(.52, .5, .5); g = mix(g, wbSandOn(vec3(.665, .568, .395) * (1.0 + big * .16 + brush * .10), mix(st5, vec3(.52, .5, .5), smoothstep(180.0, 420.0, d))), sand * (1.0 - town)); }
 
         // —— 火山砾：紫灰底，高处和宝永火口翻出赭红，顺坡一道道冲痕 ——
         float s1 = RAD(wbStone, 34.0, 420.0), s2 = RAD(wbStone, 96.0, 170.0), s3 = texture2D(wbStone, p / 21.0).r, st = mix(s3, s2, smoothstep(60.0, 260.0, d)) * .6 + s1 * .4, red = smoothstep(.44, .60, wbN2(p / 260.0 + 8.0) * .75 + s1 * .35 + .10 * smoothstep(2300.0, 3000.0, zr)); vec2 ho = (p - fjTop.xy - vec2(${(250 * (1.75 * .9397 + 1.55 * .3420)).toFixed(1)}, ${(250 * (1.75 * .3420 - 1.55 * .9397)).toFixed(1)})) / 230.0; red = max(red, smoothstep(1.2, .5, length(ho)));
-        vec3 scoria = mix(vec3(.128, .108, .128), vec3(.262, .140, .104), red * .85) * mix(.70, 1.42, smoothstep(.36, .64, st)) * mix(1.0, .72, smoothstep(.62, .9, cav)); float rocky = cut(zr + 560.0 * (s1 - .5) + 220.0 * big + 150.0 * wide, 2060.0);
+        vec3 scoria = mix(vec3(.128, .108, .128), vec3(.262, .140, .104), red * .85) * mix(mix(.86, .70, smoothstep(30.0, 160.0, d)), mix(1.18, 1.42, smoothstep(30.0, 160.0, d)), smoothstep(.36, .64, st)) * mix(1.0, .72, smoothstep(.62, .9, cav)); float rocky = cut(zr + 560.0 * (s1 - .5) + 220.0 * big + 150.0 * wide, 2060.0);
         rocky = max(rocky, 1.0 - cut(N.z + big * .12 + tooth * .08, .70)); scoria = mix(vec3(.27, .27, .28) * mix(.7, 1.35, cut(s3, .52)), scoria, smoothstep(1300.0, 1700.0, zr));
+        if (rocky > 0.0 && d < 300.0) { float rk = 1.0 - smoothstep(110.0, 300.0, d); vec3 w3 = pow(abs(N), vec3(4.0)); w3 /= w3.x + w3.y + w3.z; float lowR = 1.0 - smoothstep(1300.0, 1700.0, zr); vec3 gr = mix(wbG2(3.0, p, 1.9), wbG(3.0, wbGB * p / 9.0), smoothstep(8.0, 46.0, d)); scoria = mix(scoria, mix(wbStoneOn(scoria, mix(gr, vec3(gr.x, .5, .5), .6)), wbRockOn(scoria, mix(wbG3(7.0, vP, w3, 3.4), wbG3(7.0, vP.yxz, w3.yxz, 15.0), smoothstep(10.0, 70.0, d))), lowR), rk); } // 走近了：火山砾一颗颗，低处的岩壁是斑驳的岩面
         vec3 col = mix(g, scoria, rocky);
 
         // —— 树林 ——
-        float lump, wood = cut(cv.g + big * .55 + tooth * .20 + (s1 - .5) * .35 * smoothstep(1500.0, 2100.0, zr), .50); vec3 leaf = canopy(p, d, lump); leaf = mix(leaf, mix(g * vec3(.74, .76, .84), mix(wbGrassYear(vec3(.070, .150, .040), p), vec3(.190, .135, .062), cut(texture2D(wbStone, p / 3.1).r + (texture2D(wbStone, p / .9).r - .5) * .3 * nearK, .56)), smoothstep(.55, .92, cv.g)), 1.0 - smoothstep(60.0, 170.0, d)); /* 林子边上还是草，越往里越是落叶和苔 */ // 走进林子里看到的是林下的地
+        float lump, wood = cut(cv.g + big * .55 + tooth * .20 + (s1 - .5) * .35 * smoothstep(1500.0, 2100.0, zr), .50); vec3 leaf = canopy(p, d, lump); leaf = mix(leaf, mix(g * vec3(.70, .80, .84), (d < 175.0 ? wbLitterOn(wbGrassYear(vec3(.085, .185, .042), p), mix(wbG2(6.0, p, 2.4), wbG(6.0, wbGB * p / 9.0), smoothstep(12.0, 60.0, d))) : vec3(.12, .13, .05)), smoothstep(.55, .92, cv.g) * mix(.16, .92, cut(wbN2(p / 11.0 + 6.0) * .55 + wbN2(p / 3.7) * .30 + big * .3 - (turf.z - .54) * .30, .47))), 1.0 - smoothstep(60.0, 170.0, d)); /* 林子边上还是草，越往里越是落叶和苔 */ // 走进林子里看到的是林下的地
         col = mix(col, leaf, wood);
 
         // —— 雪：边缘被顺坡的笔触咬成一绺一绺的指头 ——
         float w1 = RAD(wbStone, 150.0, 260.0), snowV = cv.r - smoothstep(.02, .3, cv.r) * (.66 * wbYear.y + .30 * wbYear.z - .20 * wbYear.w) + (s2 - .5) * .13 + (w1 - .5) * .10 + tooth * .05, snow = cut(snowV, .5) * step(1100.0, zr) * step(.42, N.z + .1 * big);
         float vein = cut(w1 * .55 + s2 * .45 + (cav - .5) * .5, .60); vec3 white = mix(vec3(.93, .955, .99), vec3(.74, .81, .91), vein * .42 * smoothstep(.95, .55, cv.r)); float seam = snow * (1.0 - cut(snowV, .535)); white = mix(white, vec3(.70, .78, .90), seam * .5);
         { float n1 = 1.0 - smoothstep(60.0, 420.0, d), ru = texture2D(wbStone, turn * p * vec2(.085, .27)).r, rv = texture2D(wbStone, turn * p * vec2(.31, .92) + .4).r; white = mix(white, vec3(.70, .80, .94), n1 * (.42 * cut(ru, .55) + .20 * cut(rv, .58))); white = mix(white, vec3(1.06, 1.07, 1.06), n1 * .7 * (1.0 - cut(ru, .40))); } // 走在雪上：风吹出来的雪纹
+        if (snow > 0.0 && d < 160.0) { float rx = mix(wbG2(5.0, wbGA * p, 4.4).x, wbG(5.0, wbGB * p / 15.0).x, smoothstep(12.0, 60.0, d)); white *= mix(vec3(1.0), mix(vec3(.80, .87, .97), vec3(1.04, 1.03, 1.01), smoothstep(.38, .62, rx)), 1.0 - smoothstep(60.0, 160.0, d)); } // 风刮出来的雪浪
         col = mix(col, white, snow);
 
         float solid0 = max(max(rocky, wood), snow);
@@ -256,7 +256,7 @@ function landMaterials(f, T) {
         c *= 1.0 + (1.0 - lay) * (1.0 - solid) * (1.0 - town) * (1.0 - smoothstep(1400.0, 3400.0, d)) * wbWindPower * vis * smoothstep(.62, .95, wbGust(p)) * vec3(.20, .17, .07);
         // 城里的灯把地面映暖
         c += town * wbNight * vec3(.085, .052, .020) * (.6 + .8 * cut(texture2D(wbStone, p / 47.0).r, .55));
-        gl_FragColor = vec4(fjHaze(c, vP, cameraPosition), 1.0);
+        gl_FragColor = vec4(kmFar(c, fjHaze(c, vP, cameraPosition), vP), 1.0);
         #include <colorspace_fragment>
       }` });
   const far = new THREE.ShaderMaterial({
@@ -264,9 +264,9 @@ function landMaterials(f, T) {
     vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: `${common} varying vec3 vN;
       void main() {
-        vec2 p = vP.xy; float d = distance(cameraPosition, vP), lump; vec3 N = normalize(vN), leaf = canopy(p, max(d, 1600.0), lump), g = wbMeadowTone(vec3(.098, .350, .024), p) * tufts(p, max(d, 500.0));
+        vec2 p = vP.xy; float d = distance(cameraPosition, vP), lump; vec3 N = normalize(vN), leaf = canopy(p, max(d, 1600.0), lump), g = wbMeadowTone(vec3(.098, .350, .024), p); { float df = max(d, 1300.0); g = wbTurfOn(g, wbTurf(p, df), df); }
         vec3 col = mix(g, leaf, cut(wbN2(p / 900.0) * .6 + wbN2(p / 260.0) * .4 + smoothstep(60.0, 320.0, vP.z) * .35, .52)); col = mix(col, vec3(.90, .94, .98), cut(vP.z + 240.0 * (texture2D(wbStone, p / 420.0).r - .5), 640.0 + 420.0 * wbYear.y + 120.0 * wbYear.z - 210.0 * wbYear.w));
-        gl_FragColor = vec4(wbHaze(wbPaint(col, N, 1.0, clamp(.5 + lump, 0.0, 1.0), 0.0, 0.0), vP, cameraPosition), 1.0);
+        vec3 pc = wbPaint(col, N, 1.0, clamp(.5 + lump, 0.0, 1.0), 0.0, 0.0); gl_FragColor = vec4(kmFar(pc, wbHaze(pc, vP, cameraPosition), vP), 1.0);
         #include <colorspace_fragment>
       }` });
   const pit = new THREE.ShaderMaterial({ name: '地表/富士山/屋里', uniforms, defines: { PIT: 1 }, vertexShader: land.vertexShader, fragmentShader: land.fragmentShader }); // 只在屋里换上：平时不带 discard，省得拖慢
@@ -307,7 +307,7 @@ function makeChunks(f, mat) {
 }
 
 function farMesh(f, mat) {
-  const { x, y, cell, n, H } = f.far, P = new Float32Array(n * n * 3), I = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.set([x + i * cell, y + j * cell, H[j * n + i]], (j * n + i) * 3);
+  const { x, y, cell, n } = f.far, H = f.far.shown || f.far.H, P = new Float32Array(n * n * 3), I = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.set([x + i * cell, y + j * cell, H[j * n + i]], (j * n + i) * 3);
   const x1 = f.x0 + f.size, y1 = f.y0 + f.size, hid = (a, b) => (a >= f.x0 - 1 && a + cell <= x1 + 1 && b >= f.y0 - 1 && b + cell <= y1 + 1) || (a > -5200 && a + cell < 5200 && b > -5200 && b + cell < 5200);
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const o = j * n + i; if (hid(x + i * cell, y + j * cell) || Math.max(H[o], H[o + 1], H[o + n], H[o + n + 1]) < -1) continue; I.push(o, o + 1, o + n + 1, o, o + n + 1, o + n); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.name = '远山'; m.renderOrder = 2; m.frustumCulled = false; return m;
@@ -363,7 +363,7 @@ function makePlume(f, T) {
 
 export async function createFujiLand(ctx) {
   const { scene, terrain, camera, water, land } = ctx, f = terrain.fuji, [cliff, meadow] = await Promise.all([loadTile('TEX_Cliff'), loadTile('TEX_Ground_Meadow')]);
-  const mats = landMaterials(f, { blade: tile('TEX_M4_StageGrass_col.jpg', true), stone: tile('TEX_M4_Stone_brk.jpg', false), cliff, cliffMean: meanColor(cliff.image), meadow, meadowMean: meanColor(meadow.image), site: land.uniforms });
+  const mats = landMaterials(f, { stone: tile('TEX_M4_Stone_brk.jpg', false), cliff, cliffMean: meanColor(cliff.image), meadow, meadowMean: meanColor(meadow.image), site: land.uniforms });
   f.moundMat = mats.mound; const chunks = makeChunks(f, mats.land), lakes = makeLakes(f, water), group = new THREE.Group(); group.name = '富士山'; f.grass.ready(ctx.gl); ctx.warm?.alt(chunks.group.children[0], mats.pit); ctx.warm?.alt(chunks.group.children[0], mats.bore); ctx.warm?.alt(chunks.group.children[0], mats.both); group.add(chunks.group, farMesh(f, mats.far), lakes, makePlume(f, tile('TEX_M4_Stone_brk.jpg', false))); scene.add(group);
   // 挖空一栋房子底下的地：at = { x, y, yaw, x0, y0, x1, y1 }，房子自己的坐标；给空值填回去
   const lots0 = Object.values(f.sights || {}).filter(s => s.dig).map(s => { const [a, b, c, d] = s.box, u = (a + b) / 2, v = c + .7, q = Math.cos(s.yaw), n = Math.sin(s.yaw); return { x: s.x + u * q - v * n, y: s.y + u * n + v * q, z: s.z - 14, yaw: s.yaw + Math.PI / 2, half: (b - a) / 2 - .3, high: 60, long: d - c - 1 }; }); // 挖过的景点整块不画地形

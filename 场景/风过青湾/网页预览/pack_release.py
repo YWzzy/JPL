@@ -32,7 +32,9 @@ def code_files():
 def assets(code):
     """从代码里提到的名字出发，清单（.json）里再提到的接着找；够不着的不带，别的页面的资源不会混进来。
     贴图在清单里只写名字，不带 _col/_brk 和扩展名。代码里拼出来的名字，如 loadPack(s.id + '_far')，按“提到过的名字 + 这个后缀”认。"""
-    left = [p for p in sorted((ROOT / 'assets').rglob('*')) if p.is_file() and not p.name.startswith('.') and not UNUSED.search(p.as_posix())]
+    swap = set(re.findall(r"(TEX_\w+): \['TEX_", (ROOT / 'roam/pack.js').read_text('utf8'))) # pack.js 的 SURF：清单里写着旧贴图名，载入时换成了新的，旧图不用带
+    if used := [n for n in swap for f in code if f != 'roam/pack.js' and re.search(rf"['\"]{n}", (ROOT / f).read_text('utf8'))]: sys.exit(f'pack.js 的 SURF 换掉了这些贴图，可别处的代码还在直接用：{used}')
+    left = [p for p in sorted((ROOT / 'assets').rglob('*')) if p.is_file() and not p.name.startswith('.') and not UNUSED.search(p.as_posix()) and re.sub(r'(_col|_brk)?\.\w+$', '', p.name) not in swap]
     text, found = '\n'.join((ROOT / f).read_text('utf8') for f in code), []
     tails = [t for t in set(re.findall(r"""loadPack\([^()]*\+ *['"](\w+)['"]\)""", text))]; quoted = lambda n, t: re.search(rf"""[\'"/]{re.escape(n)}[\'"]""", t)
     said = lambda p, t: p.name in t or quoted(re.sub(r'(_col|_brk)?\.\w+$', '', p.name), t) or any(p.stem.endswith(e) and quoted(p.stem[:-len(e)], t) for e in tails)

@@ -625,15 +625,16 @@ export async function loadFlora(scene, { terrain, land, sun, renderer, protos, r
   };
   const carpet = [0, 1, 2, 3, 4, 5].map(i => 'VEG_Proto_Carpet_0' + i);
   // 草毯三层：近处每平方米约三十丛，越远越稀、每丛越大，远处和地面的颜色融在一起
-  spread('草毯近', carpet, 11000, { kind: 0, L: 44, size: [.9, 1.6], thin: roam ? [13, 29] : [12, 22], bend: .55 });
-  const dense = roam ? { mid: 13000, far: 9500 } : { mid: 16000, far: 18000 }; // 漫游页的地表自己有笔触，中远处的草可以少铺
+  const hq = roam && new URLSearchParams(location.search).get('hq') === '1'; // 拍宣传片时草更密、铺得更远（见 paint.js 的 HQ）
+  spread('草毯近', carpet, hq ? 30000 : 11000, { kind: 0, L: hq ? 72 : 44, size: [.9, 1.6], thin: hq ? [24, 50] : roam ? [13, 29] : [12, 22], bend: .55 });
+  const dense = hq ? { mid: 26000, far: 17000 } : roam ? { mid: 13000, far: 9500 } : { mid: 16000, far: 18000 }; // 漫游页的地表自己有笔触，中远处的草可以少铺
   spread('草毯中', carpet, dense.mid, { kind: 0, L: 130, size: [1.7, 3.0], fade: [6, 16], bend: .5 });
   spread('草毯远', carpet, dense.far, { kind: 0, L: 440, size: [4.0, 7.5], fade: [40, 90], bend: .45 });
-  spread('草丛', ['VEG_Proto_Blade_00', 'VEG_Proto_Blade_01'], 520, { kind: 1, L: 96, size: [.8, 1.25], bend: .5 });
-  spread('细草', ['VEG_Proto_Fine_00', 'VEG_Proto_Fine_01'], 420, { kind: 1, L: 96, size: [.8, 1.3], bend: .5 });
-  spread('高草', ['VEG_Proto_Sedge_00', 'VEG_Proto_Sedge_01'], 240, { kind: 1, L: 96, size: [.8, 1.25], bend: .45 });
+  spread('草丛', ['VEG_Proto_Blade_00', 'VEG_Proto_Blade_01'], hq ? 1100 : 520, { kind: 1, L: hq ? 140 : 96, size: [.8, 1.25], bend: .5 });
+  spread('细草', ['VEG_Proto_Fine_00', 'VEG_Proto_Fine_01'], hq ? 900 : 420, { kind: 1, L: hq ? 140 : 96, size: [.8, 1.3], bend: .5 });
+  spread('高草', ['VEG_Proto_Sedge_00', 'VEG_Proto_Sedge_01'], hq ? 520 : 240, { kind: 1, L: hq ? 140 : 96, size: [.8, 1.25], bend: .45 });
   spread('远草丛', ['VEG_Proto_Far_00', 'VEG_Proto_Far_01', 'VEG_Proto_Far_02'], 3600, { kind: 1, L: 460, size: [1.0, 1.9], fade: [45, 80], patch: [90, .42], bend: .4 });
-  spread('花', ['VEG_Proto_Flower_00', 'VEG_Proto_Flower_01', 'VEG_Proto_Flower_02', 'VEG_Proto_Flower_03'], 1700, { kind: 2, L: 56, size: [.75, 1.2], patchy: 1, bend: .35 });
+  spread('花', ['VEG_Proto_Flower_00', 'VEG_Proto_Flower_01', 'VEG_Proto_Flower_02', 'VEG_Proto_Flower_03'], hq ? 4400 : 1700, { kind: 2, L: hq ? 90 : 56, size: [.75, 1.2], patchy: 1, bend: .35 });
   if (roam && fields.length) { const a = plume(); const year = roam.uniforms.wbYear.value; field({ name: '芒草', when: () => year.z + year.w > .01, seed: 77, kind: 1, L: 170, size: [.72, 1.12], patch: [52, .47], bend: .62, vertex: protoVertex, fragment: protoFragment, defines: { KIND: 1, PLUME: 1 }, items: [{ name: '芒草', count: 3800, proto: { position: a.attributes.position, aColor: a.attributes.color, aNormal: a.attributes.normal, index: a.index } }] }); }
   const { cells, aspect } = cellsOf(atlas, 'CARD_Flowers'), farFlower = { name: '远花', L: 300, size: [.30, .56], fade: [16, 26], seed: 15 }, FAR = 110000;
   if (fields.length) { const g = flowerCard(); field({ ...farFlower, card: true, vertex: flowerVertex, fragment: flowerFragment, uniforms: flowerUniforms(cells, aspect, flowers), items: [{ name: '远花', count: FAR, proto: { position: g.attributes.position, index: g.index } }] }); }

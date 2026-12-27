@@ -927,7 +927,7 @@ def lawn(tag, b):
     if not os.path.exists(f):
         return {}
     d, raw = json.load(open(f, encoding="utf-8")), open(os.path.join(OLD, "m4", tag + ".bin"), "rb").read()
-    own = bool(SIGHTS[tag].get("dig") or SIGHTS[tag].get("fall"))
+    own = bool({**SIGHTS, **LATE}[tag].get("dig") or SIGHTS.get(tag, {}).get("fall"))
     nu, nv = int((b[1] - b[0]) * 2), int((b[3] - b[2]) * 2)
     green, solid = np.full((nv, nu), -1e3), np.zeros((nv, nu), bool)
     rng = np.random.default_rng(5)
@@ -1849,6 +1849,123 @@ def finish_decks(doc, z, H):
     return kept_
 
 
+# ============================================================================ 后补的场地
+# 2026-12-25 对照小红书的热门机位补的。整张图重跑会让上万栋房子换位置，所以这一批在布局全部定下来以后才放：只压平自己那一块、清掉压着的树和房子，别处一格不动。
+# 字段和 SIGHTS 一样，位置直接写世界坐标；都避开了公路、铁轨和湖。只重做这一步：python m5_fuji.py --late <没补过的 assets/fuji 目录>
+LATE = {
+    "konbini": dict(name="河口湖駅前コンビニ", xy=(5560.2, 6221.8), yaw=-2.997, box=(-22, 22, -22, 16)),                    # 门前马路在 −Y 边外两米，富士山在正 +Y
+    "shimoyoshida": dict(name="下吉田駅", rail=("富士急行線", (6497.0, 6557.0), -1), box=(-32, 32, -15, 9.2)),               # 铁轨中线在 v = 11.2，站台贴着 +Y 边
+    "yume": dict(name="富士山夢の大橋", xy=(6833.7, -2389.8), yaw=0.155, box=(-16, 16, -46, 40)),                    # −Y 边外是马路，石阶朝 +Y 正对富士山
+    "tenku": dict(name="天空の鳥居", xy=(5695.0, 7124.0), yaw=-3.058, box=(-15, 15, -14, 12), view=(12, 60, 10, 0.3), low=150),            # view：看富士山的视野里不长树，从 v0 到 v1，半宽 w + k·(v − v0)
+    "momiji": dict(name="もみじ回廊", xy=(5434.0, 6923.0), yaw=-2.999, box=(-15, 15, -48, 48), dig=4.2),
+    "nenba": dict(name="西湖いやしの里根場", xy=(3371.0, 5564.0), yaw=0.697, box=(-48, 48, -38, 38), dig=14.0, terraced=True, low=170),               # 坡地：−Y 是坡下、朝富士山，模型自带一级级台地
+    "komitake": dict(name="富士山小御嶽神社", xy=(5870.0, 3277.0), yaw=-0.054, box=(-18, 18, -32, 22)),                      # −Y 接五合目停车场
+    "otodome": dict(name="音止の滝", xy=(4167.6, 24.9), yaw=-0.5541, box=(-32, 32, -36, 32), dig=6.0, drop=25.2, low=260),           # z=0 是潭面，四周台地高出 drop 米
+    "rope_low": dict(name="天上山ロープウェイ 山麓駅", xy=(5695.0, 6435.0), yaw=-3.044, box=(-12, 12, -10, 14), lane=((5706.9, 6436.9), (5776.0, 6447.8), 9)),            # lane：索道底下不长树，两端世界坐标和半宽
+    "rope_top": dict(name="天上山ロープウェイ 山頂駅", xy=(5790.0, 6450.0), yaw=-3.067, box=(-16, 16, -18, 16)),
+}
+# 不压平的地方，只清树和房子。模型由网页按地形铺：chaen 茶园；honcho 是主街两侧（u 沿街、v 离路心）
+LATE_SOFT = {
+    "chaen": dict(name="大淵笹場", xy=(7077.0, -1493.0), yaw=0.252, box=(-75, 75, -55, 60)),
+    "honcho": dict(name="富士吉田 本町通り", street="富士吉田", u=(14.0, 300.0), v=22.0),
+}
+
+
+def late_pad(t):
+    if "rail" in t:                                                             # 站台：X 顺着铁轨
+        name, near, side = t["rail"]
+        q = min((np.array(p, float) for p in t["lines"]), key=lambda q: np.hypot(*(resample(q, 4.0) - near).T).min())
+        q = resample(q, 4.0)
+        i = int(np.hypot(*(q - near).T).argmin())
+        d = (q[i + 8] - q[i - 8]) * side
+        d /= np.hypot(*d)
+        c = q[i] - np.array([-d[1], d[0]]) * 11.2
+        return dict(x=round(float(c[0]), 2), y=round(float(c[1]), 2), yaw=round(math.atan2(d[1], d[0]), 4), box=t["box"])
+    return dict(x=t["xy"][0], y=t["xy"][1], yaw=t["yaw"], box=t["box"])
+
+
+def late_sites(doc, z, H, cov):
+    """在成品地图上补场地。z、cov 就地改，返回新的房屋表。"""
+    X, Y = np.meshgrid(X0 + np.arange(N) * CELL, Y0 + np.arange(N) * CELL)
+    FOOT = np.array(footprints())
+    lines = [(r["p"], r["w"] / 2) for r in doc["roads"]] + [(r["p"], 4.0) for r in doc["rails"]] + [([q[:2] for q in d["p"]], d["w"] / 2 + 2) for d in doc["decks"]]
+    way = np.concatenate([np.column_stack([q, np.full(len(q), w)]) for p, w in lines for q in [resample(np.array(p, float), 3.0)]])
+    keep, moved = np.ones(len(H), bool), np.zeros(len(H), bool)
+    size = np.hypot(*FOOT[H[:, 4].astype(int)].T) / 2
+    pads = {}
+    for tag, t in {**LATE, **{k: v for k, v in LATE_SOFT.items() if "box" in v}}.items():
+        p, b, soft = late_pad(dict(t, lines=[r["p"] for r in doc["rails"] if r["name"] == t["rail"][0]]) if "rail" in t else t), t["box"], tag in LATE_SOFT
+        s = np.s_[max(0, int((p["y"] - 170 - Y0) / CELL)):int((p["y"] + 170 - Y0) / CELL), max(0, int((p["x"] - 170 - X0) / CELL)):int((p["x"] + 170 - X0) / CELL)]
+        x, y, zz = X[s], Y[s], z[s]
+        u, v = local(p, x, y)
+        out = np.hypot(np.maximum(np.maximum(b[0] - u, u - b[1]), 0), np.maximum(np.maximum(b[2] - v, v - b[3]), 0))
+        level = float(zz[out == 0].mean()) - t.get("drop", 0)
+        hu, hv = local(p, H[:, 0], H[:, 1])
+        gap = np.hypot(np.maximum(np.maximum(b[0] - hu, hu - b[1]), 0), np.maximum(np.maximum(b[2] - hv, hv - b[3]), 0)) - size
+        keep &= gap > (0.5 if soft else 1.5)
+        if "low" in t:                                                          # 乡下和看山的地方，这么远以内不要高楼
+            keep &= ~((gap < t["low"]) & np.isin(H[:, 4].astype(int), [i for i, k in enumerate(doc["kinds"]) if k.startswith("Flat")]))
+        if not soft:
+            if "rail" in t:                                                     # 站台要和轨面对得上
+                level = float(height_at(z, *spot(p, 0, 11.2)))
+            near = way[np.hypot(way[:, 0] - p["x"], way[:, 1] - p["y"]) < 190]
+            free = np.min([np.hypot(x - a, y - c) - w for a, c, w in near], 0) if len(near) else np.full(x.shape, 99.0)
+            k = (1 - smoothstep(3, 24, out)) * np.where(out > 0, smoothstep(1.5, 8.0, free), 1)      # 路和铁轨底下不动
+            edge = rim(tag, b) if t.get("dig") else None
+            goal = level + (np.where(out > 0, edge(u, v) - 0.10, 0) if edge else 0)
+            if edge:                                                            # 棚顶、桌面也会混进“能站的面”里：平地的场地外沿不许抬高，坡地的最多比原来高一米半
+                goal = np.where(out > 0, np.minimum(goal, zz + 1.5 if t.get("terraced") or t.get("drop") else level + 0.1), goal)
+            new = zz * (1 - k) + goal * k
+            if t.get("dig"):
+                e = np.minimum(np.minimum(u - b[0], b[1] - u), np.minimum(v - b[2], b[3] - v))
+                q = smoothstep(4.0, 7.0, e) if t.get("drop") else None      # 有落差的：里面贴着台地边缘走，再往里才藏下去
+                new = np.where(e > 0, new - t["dig"] * smoothstep(0.5, 7.0, e) if q is None else level + (edge(u, v) - 0.5) * (1 - q) - t["dig"] * q, new)
+            z[s] = new
+            moved |= keep & (gap < 27)
+            pads[tag] = dict(p, z=round(level, 2))
+        cu, cv = local(p, X[s][:-1, :-1] + 3, Y[s][:-1, :-1] + 3)
+        part = cov[s[0].start:s[0].stop - 1, s[1].start:s[1].stop - 1]
+        within = lambda m: (cu > b[0] - m) & (cu < b[1] + m) & (cv > b[2] - m) & (cv < b[3] + m)
+        part[..., 1][within(4 if soft else 7)] = 0
+        if "lane" in t:
+            a, d, half = np.array(t["lane"][0]), np.subtract(t["lane"][1], t["lane"][0]), t["lane"][2]
+            wx, wy = X[s][:-1, :-1] + 3, Y[s][:-1, :-1] + 3
+            q = np.clip(((wx - a[0]) * d[0] + (wy - a[1]) * d[1]) / (d @ d), 0, 1)
+            part[..., 1][np.hypot(wx - a[0] - d[0] * q, wy - a[1] - d[1] * q) < half] = 0
+        if "view" in t:
+            v0, v1, w0, k0 = t["view"]
+            part[..., 1][(cv > v0) & (cv < v1) & (np.abs(cu) < w0 + k0 * (cv - v0))] = 0
+        if not soft:
+            part[..., 0][within(1)] = 0
+        else:
+            pads[tag] = dict(p, z=round(level, 2), soft=True)
+    st = LATE_SOFT["honcho"]                                                    # 主街两侧腾出来
+    r = next(r for r in doc["roads"] if r["town"] == st["street"] and r["main"])
+    a, d = np.array(r["p"][0], float), np.array(r["p"][-1], float) - np.array(r["p"][0], float)
+    d /= np.hypot(*d)
+    hu, hv = (H[:, :2] - a) @ d, (H[:, :2] - a) @ np.array([-d[1], d[0]])
+    keep &= ~((hu > st["u"][0] - 4) & (hu < st["u"][1] + 4) & (np.abs(hv) < st["v"]))
+    H = H.copy()
+    for i in np.flatnonzero(moved & keep):                                      # 裙坡上的房子跟着新地面落地
+        w, q = FOOT[int(H[i, 4])]
+        H[i, 2] = float(height_at(z, H[i, 0] + np.array([-1, 1, -1, 1]) * w * .45, H[i, 1] + np.array([-1, -1, 1, 1]) * q * .45).min()) + 0.12
+    old, H = H, H[keep]
+    rows = os.path.join(HERE, "geo", "honcho.json")                             # 新街的店面由 m16_honcho.py 排好：[x, y, z, 朝向, 房型名, 色调]
+    if os.path.exists(rows):
+        L = json.load(open(rows, encoding="utf-8"))
+        doc["kinds"] = doc["kinds"] + [k for k in L["kinds"] if k not in doc["kinds"]]
+        H = np.concatenate([H, np.array([[*q[:4], float(doc["kinds"].index(q[4])), q[5]] for q in L["rows"]], float)])
+    keys = ("x", "y", "z", "yaw", "box")
+    doc["sights"].update({k: dict(name=LATE[k]["name"], **{q: p[q] for q in keys}, **{q: LATE[k][q] for q in ("dig", "terraced") if q in LATE[k]}, **planted(k, p)) for k, p in pads.items() if k in LATE})
+    for k in ("oshino", "shiraito"):                                            # 这两处改过模型，树、人、草坪重新读
+        doc["sights"][k].update(planted(k, doc["sights"][k]))
+    doc["late"] = {**{k: dict(name=LATE_SOFT[k]["name"], **{q: p[q] for q in keys}) for k, p in pads.items() if k in LATE_SOFT},
+                   "honcho": dict(name=st["name"], a=[round(float(q), 2) for q in a], d=[round(float(q), 5) for q in d], u=list(st["u"]), half=r["w"] / 2)}
+    doc["houses"] = len(H)
+    print("后补场地", {k: (p["x"], p["y"], p["z"]) for k, p in pads.items()}, "清掉房子", len(old) - int(keep.sum()), "落地", int((moved & keep).sum()))
+    return H
+
+
 def footprints():
     """每种房屋的占地（宽, 深），直接量 m5_town.py、m5_more.py 导出的近景资产。"""
     doc = {o["name"]: o for k in ("jtown", "jshops") for o in json.load(open(os.path.join(OLD, "m4", k + ".json"), encoding="utf-8"))["objects"]}
@@ -1970,7 +2087,9 @@ def main():
                big=[n for n in TOWNS if not hamlet(n)], towns={n: [round(float(c), 1) for c in world(*t["core"])] for n, t in TOWNS.items()}, lakes=g["lakes"], views=v, roads=roads, rails=rails, decks=g["decks"], tunnels=[[round(float(q), 3) for q in t] for t in net["tunnels"]],
                sights={k: dict(name=SIGHTS[k]["name"], **{q: p[q] for q in ("x", "y", "z", "yaw", "box")}, **({"dig": SIGHTS[k]["dig"]} if SIGHTS[k].get("dig") else {}), **planted(k, p)) for k, p in g["pads"].items() if k != "onsen"}, keep={k: dict(name=q["name"], box=q["box"]) for k, q in KEEP.items()},
                credit="高程 Copernicus DEM GLO-30 © DLR / Airbus，由欧盟与 ESA 提供；道路、铁路、湖岸 © OpenStreetMap contributors, Overture Maps Foundation（ODbL）", **g["places"])
-    H = finish_decks(doc, z, H)
+    H = late_sites(doc, z, finish_decks(doc, z, H), cov)
+    H.astype("<f4").tofile(os.path.join(OUT, "fuji-town.bin"))
+    cov.tofile(os.path.join(OUT, "fuji-cover.bin"))
     np.clip(np.round((z - lo) / (hi - lo) * 65535), 0, 65535).astype("<u2").tofile(os.path.join(OUT, "fuji-height.bin"))
     with open(os.path.join(OUT, "fuji.json"), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
@@ -2021,8 +2140,28 @@ def check(folder, g, cov, H):
     open(os.path.join(folder, "map.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", im.shape[1], im.shape[0], 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw, 6)) + ch(b"IEND", b""))
 
 
+def late_only(src):
+    """只补后补的场地：src 是没补过的那份 assets/fuji。"""
+    doc = json.load(open(os.path.join(src, "fuji.json"), encoding="utf-8"))
+    raw = np.fromfile(os.path.join(src, "fuji-height.bin"), "<u2").reshape(N, N)
+    z0 = raw / 65535 * (doc["zmax"] - doc["zmin"]) + doc["zmin"]
+    z, cov = z0.copy(), np.fromfile(os.path.join(src, "fuji-cover.bin"), np.uint8).reshape(N - 1, N - 1, 4)
+    H = late_sites(doc, z, np.fromfile(os.path.join(src, "fuji-town.bin"), "<f4").reshape(-1, 6), cov)
+    os.makedirs(OUT, exist_ok=True)
+    now = np.clip(np.round((z - doc["zmin"]) / (doc["zmax"] - doc["zmin"]) * 65535), 0, 65535).astype("<u2")
+    now[z == z0] = raw[z == z0]                                                 # 没碰过的格子原样写回
+    open(os.path.join(OUT, "fuji-far.bin"), "wb").write(open(os.path.join(src, "fuji-far.bin"), "rb").read())
+    now.tofile(os.path.join(OUT, "fuji-height.bin"))
+    cov.tofile(os.path.join(OUT, "fuji-cover.bin"))
+    H.astype("<f4").tofile(os.path.join(OUT, "fuji-town.bin"))
+    with open(os.path.join(OUT, "fuji.json"), "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+
+
 if __name__ == "__main__":
-    if "--decks" in sys.argv:                                                   # 只重做高架的收尾：读一份没收过尾的 fuji.json、fuji-town.bin、fuji-height.bin 所在目录
+    if "--late" in sys.argv:
+        late_only(sys.argv[sys.argv.index("--late") + 1])
+    elif "--decks" in sys.argv:                                                   # 只重做高架的收尾：读一份没收过尾的 fuji.json、fuji-town.bin、fuji-height.bin 所在目录
         SRC = sys.argv[sys.argv.index("--decks") + 1]
         doc = json.load(open(os.path.join(SRC, "fuji.json"), encoding="utf-8"))
         raw = np.fromfile(os.path.join(SRC, "fuji-height.bin"), "<u2").reshape(N, N)

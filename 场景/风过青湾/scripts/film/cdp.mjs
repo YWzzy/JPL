@@ -1,0 +1,13 @@
+// 极简调试协议客户端：走管道，不需要 ws 库
+import { spawn } from 'node:child_process';
+export async function chrome({ w = 1364, h = 1732, dir, visible = false }) {
+  const p = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [...(visible ? [] : ['--headless=new']), '--remote-debugging-pipe', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--no-proxy-server', '--force-device-scale-factor=1', `--window-size=${w},${h}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  let id = 0, buf = Buffer.alloc(0); const wait = new Map(), on = [];
+  p.stdio[4].on('data', d => { buf = Buffer.concat([buf, d]); let i; while ((i = buf.indexOf(0)) >= 0) { const m = JSON.parse(buf.subarray(0, i).toString()); buf = buf.subarray(i + 1); if (m.id && wait.has(m.id)) { const [ok, no] = wait.get(m.id); wait.delete(m.id); m.error ? no(new Error(m.error.message)) : ok(m.result); } else on.forEach(f => f(m)); } });
+  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { const n = ++id; wait.set(n, [ok, no]); p.stdio[3].write(JSON.stringify({ id: n, method, params, sessionId }) + '\0'); });
+  const { targetInfos } = await send('Target.getTargets'), t = targetInfos.find(x => x.type === 'page'), { sessionId } = await send('Target.attachToTarget', { targetId: t.targetId, flatten: true });
+  await send('Page.enable', {}, sessionId); await send('Runtime.enable', {}, sessionId); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId);
+  const ev = async (code, timeout = 60000) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true, timeout }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+  const errors = []; on.push(m => { if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errors.push(m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300)); if (m.method === 'Runtime.exceptionThrown') errors.push('异常 ' + (m.params.exceptionDetails.exception?.description || '').slice(0, 300)); });
+  return { p, send: (m, a) => send(m, a, sessionId), ev, errors, go: url => send('Page.navigate', { url }, sessionId), shot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }, sessionId)).data, 'base64'), close: () => { try { send('Browser.close'); } catch {} setTimeout(() => p.kill(), 1500); } };
+}

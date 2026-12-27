@@ -6,7 +6,7 @@ import { buildTerrain } from '../terrain.js';
 import { wind, updateCloudShade } from '../wind.js';
 import { light, bindLight, lightGLSL, makeSun, setMood, stepMood, stepLamps, addLamp, dropLamp, mood, clock, season, setSeason, SEASONS } from './light.js';
 import { buildLand, siteGLSL, stepTrail } from './land.js';
-import { tilesReady, sendTiles } from './paint.js';
+import { tilesReady, sendTiles, HQ } from './paint.js';
 import { get } from '../bin.js';
 import { buildWater, ripple, NO_MIRROR, POOL_MIRROR } from './water.js';
 import { makeColliders } from './colliders.js';
@@ -49,7 +49,7 @@ async function main() {
   gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.NoToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
   stage.prepend(gl.domElement); gl.domElement.tabIndex = 0; gl.domElement.setAttribute('aria-label', '漫游画面');
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 16 / 9, .1, 30000); camera.up.set(0, 0, 1); camera.layers.enable(NO_MIRROR);
-  const sun = makeSun(scene, { near: 26, far: 150 }), post = makePost(gl), warm = makeWarm({ gl, scene, camera, target: post.target });
+  const sun = makeSun(scene, HQ ? { near: 34, far: 190, nearSize: 6144, farSize: 8192 } : { near: 26, far: 150 }), post = makePost(gl), warm = makeWarm({ gl, scene, camera, target: post.target });
 
   const site = await get('./site.json', import.meta.url).then(r => r.json());
   const shapesReady = footprints(site), marksReady = import('./props.js').then(async m => m.groundMarks(await fetch(new URL('./props.json', import.meta.url)).then(r => r.json()))).catch(() => []);
@@ -57,6 +57,8 @@ async function main() {
   const world = await loadWorld(scene, { fly }), terrain = buildTerrain(world, world.userData.textures.TEX_Terrain_Core.image);
   // 富士山及周边：把地形往东北扩出去。先接好地形，后面的草、水、碰撞、樱花就都认得它。地址加 ?fuji=0 只开老村子
   const east = query.get('fuji') !== '0' ? await import('./fuji.js') : null, town = east && await import('./fujitown.js'), fuji = east && await east.loadFuji({ terrain, site, world }); if (town) town.plantCherries(fuji, site); fuji?.grass.bindLand(world.userData.textures.TEX_Terrain_Core); seatWreck(terrain);
+  // 镰仓：接在大地图东边真实的位置，隔一层屏障。先把相模湾和那一带的地形接好，后面的模块就都认得。?kamakura=0 不开
+  const kamakura = fuji && query.get('kamakura') !== '0'; if (kamakura) (await import('./kamakura/place.js')).open(terrain, fuji);
   progress('正在铺草、开花…');
   const land = await buildLand({ world, terrain, site, shapes: await shapesReady, marks: await marksReady }), roam = { glsl: lightGLSL + siteGLSL, uniforms: { ...bindLight({}), ...land.uniforms, ...fuji?.grass.uniforms } };
   const plants = await loadPlants(scene, { fly: true, roam, skipLayers: new Set(['Carpet', 'Clump', 'Far']) });
@@ -64,15 +66,16 @@ async function main() {
   for (const r of flora.userData.rings) r.layers.set(NO_MIRROR);
   const water = buildWater({ gl, scene, camera, world, terrain, land, coast: fuji && { glsl: east.fujiGLSL, uniforms: fuji.uniforms } });
 
+  if (HQ) water.setQuality(1);
   const colliders = makeColliders(terrain), events = new Map(), fx = { on: (k, f) => { if (!events.has(k)) events.set(k, []); events.get(k).push(f); }, emit: (k, d) => { const l = events.get(k); if (l) for (const f of l) f(d); } };
   const body = makeBody({ terrain, colliders, fx, wind, swell }), view = makeCamera({ camera, body, colliders, terrain, swell }), hud = makeHud({ body, camera, view });
-  const parts = {}, ctx = { parts, gl, scene, camera, light, wind, terrain, site, setMood, hero: body.state, body, world, colliders, interact: hud.interact, fx, say: hud.say, sit: s => body.sit(s.pos, s.yaw), addLamp, dropLamp, view, veil: work => veil(work), land, water, NO_MIRROR, POOL_MIRROR, warm };
+  const parts = {}, ctx = { parts, gl, scene, camera, light, wind, terrain, site, setMood, hero: body.state, body, world, colliders, interact: hud.interact, fx, say: hud.say, sit: s => body.sit(s.pos, s.yaw), addLamp, dropLamp, view, veil: work => veil(work), land, water, flora, NO_MIRROR, POOL_MIRROR, warm };
   world.updateMatrixWorld(true);
   // M2 河岸的石头、树干也挡路：石头按包围盒收小一圈，树干按根部那一圈
   for (const [name, { min, max, foot }] of Object.entries(plants.userData.solids)) if (/VEG_(BankBoulder|HeroStone)/.test(name)) colliders.addBox({ c: [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2], h: [(max.x - min.x) * .4, (max.y - min.y) * .4, (max.z - min.z) * .4] }); else if (/Trunk/.test(name)) colliders.addCyl({ ...foot, z0: min.z, z1: min.z + 6 });
 
   // 能直接去、也能当出生地的地方
-  const beach = beachSpot(terrain).spot, home0 = { id: 'home', name: '风过青湾', note: '老村子', ...site.spawn, intro: null }, spots = fuji ? town.destinations(fuji, site) : [home0]; if (fuji?.sights) spots.push(...(await import('./sights.js')).sightSpots(fuji)); spots.splice(1, 0, beach); { const g = fuji?.ginzan && (await import('./ginzan.js')).spot(fuji); if (g) spots.splice(2, 0, g); } spots.splice(2, 0, wreckSpot(terrain)); ctx.spots = spots; water.floorAt = (x, y, z) => colliders.floor(x, y, z, .3);
+  const beach = beachSpot(terrain).spot, home0 = { id: 'home', name: '风过青湾', note: '老村子', ...site.spawn, intro: null }, spots = fuji ? town.destinations(fuji, site) : [home0]; if (fuji?.sights) spots.push(...(await import('./sights.js')).sightSpots(fuji)); if (fuji?.late) try { spots.push(...(await import('./shores.js')).shoreSpots(fuji)); } catch (e) { console.warn('湖岸地点没有载入：', e); } if (fuji?.late) try { const t = (await import('./tea.js')).teaSpot(fuji); if (t) spots.push(t); } catch (e) { console.warn('茶园地点没有载入：', e); } spots.splice(1, 0, beach); { const g = fuji?.ginzan && (await import('./ginzan.js')).spot(fuji); if (g) spots.splice(2, 0, g); } spots.splice(2, 0, wreckSpot(terrain)); ctx.spots = spots; water.floorAt = (x, y, z) => colliders.floor(x, y, z, .3);
   progress('正在盖房子、种樱花…'); const weather = ctx.weather = createWeather(ctx), tracks = ctx.tracks = createTracks(ctx), drapes = ctx.drapes = createDrapes(ctx);
   const load = async (k, p) => { parts[k] = await p; };
   if (east) parts.fuji = await east.createFujiLand(ctx);
@@ -86,15 +89,18 @@ async function main() {
   await load('bus', optional('./bus.js', 'createBus', ctx)); if (parts.bus) parts.fujitown?.folk?.guests.set('bus', parts.bus.people); // 观光公交：站牌、乘客、坐车
   ctx.drive = parts.drive; progress('正在把小羊赶上山坡…');
   await Promise.all([load('animals', optional('./animals.js', 'createAnimals', ctx)), load('wild', optional('./wild.js', 'createWild', ctx)), load('gulls', optional('./gulls.js', 'createGulls', ctx)), load('horses', optional('./horses.js', 'createHorses', ctx)), load('audio', optional('./audio.js', 'createAudio', ctx))]);
+  // 对照小红书补的机位里会动、要按地形铺的几样：本町通的街道件、茶园、红叶、缆车、天鹅、各湖岸边。哪个没建好就不显示
+  if (fuji?.late) { await Promise.all([load('tea', optional('./tea.js', 'createTea', ctx)), load('maples', optional('./maples.js', 'createMaples', ctx)), load('ropeway', optional('./ropeway.js', 'createRopeway', ctx)), load('swans', optional('./swans.js', 'createSwans', ctx)), load('shores', optional('./shores.js', 'createShores', ctx))]); parts.extra = ['tea', 'maples', 'swans', 'shores'].map(k => parts[k]).filter(Boolean); }
   if (parts.horses) parts.animals?.flock.others.push(...parts.horses.all); // 羊给马让路
   await load('story', optional('./story.js', 'createStory', ctx)); // 六封信：要等人、羊、灯、船都到齐
+  if (kamakura) { await load('kamakura', optional('./kamakura/kamakura.js', 'createKamakura', ctx)); if (parts.kamakura) spots.push(...parts.kamakura.spots); }
   await load('storm', optional('./storm.js', 'createStorm', ctx)); // 雨丝、水花、伞、被吹跑的帽子
   // 静物合批；离水面远的格子不进倒影
   const nearWater = (x, y, r) => { for (const d of [0, 18, 36]) for (let a = 0; a < 6.28; a += .52) if (terrain.water(x + Math.cos(a) * (d + r * .6), y + Math.sin(a) * (d + r * .6)) > terrain.NONE + 1) return true; return false; };
   const batch = await mergeStill([parts.village.group, parts.props?.group, parts.fujitown?.still, parts.boats?.group, parts.surf?.group, parts.onsen?.still, parts.ginzan?.still].filter(Boolean), { near: nearWater, noMirror: NO_MIRROR, apart: o => o.parent.name.startsWith('Inside') }); if (batch) scene.add(batch); parts.fujitown?.adopt(batch);
   const seat = new THREE.Sphere(); for (const g of [parts.village.group, parts.props?.group, parts.animals?.group, plants]) g?.traverse(o => { if (!o.isMesh) return; if (g === parts.animals?.group) { o.layers.set(NO_MIRROR); return; } const b = o.isInstancedMesh ? o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere) : (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)); seat.copy(b).applyMatrix4(o.matrixWorld); if (seat.radius < 900 && !nearWater(seat.center.x, seat.center.y, seat.radius)) { o.layers.set(NO_MIRROR); o.layers.enable(POOL_MIRROR); } });
   for (const m of world.children) if (!m.material.transparent) m.renderOrder = 2; // 地表和海的着色最贵，放到最后画：被树、草、房子挡住的地方就不用算了
-  weather.movers([parts.hero?.group, parts.fujitown?.folk?.group, parts.animals?.group, parts.wild?.group, parts.gulls?.group, parts.horses?.group, parts.drive?.group, parts.boats?.group, parts.storm?.group]);
+  weather.movers([parts.hero?.group, parts.fujitown?.folk?.group, parts.animals?.group, parts.wild?.group, parts.gulls?.group, parts.horses?.group, parts.drive?.group, parts.boats?.group, parts.storm?.group, parts.ropeway?.movers, parts.swans?.group]);
   parts.fx = createFx(ctx); if (!parts.sky) scene.add(plainSky());
   if (!parts.hero) parts.hero = stand(scene);
   if (parts.village.missing.length) failed.push(...parts.village.missing);
@@ -123,8 +129,10 @@ async function main() {
   const setPhoto = on => { photo = on; stage.classList.toggle('photo', on); };
   // —— 出生地：开场时选，记在浏览器里；地址里写 ?at=kawaguchi 这样的编号也行 ——
   const KEEP = 'windbay-birth', stored = () => { try { return localStorage.getItem(KEEP); } catch { return null; } };
+  // 地点归在哪个地区，也决定先后；没写到的按原来的顺序排在最后
+  { const AREA = Object.entries({ 青湾: 'home beach wreck', 河口湖: 'kawaguchi kstation konbini ropeway tenjo oishi momiji tenku onsen', 富士吉田: 'yoshida pagoda shimoyoshida sengen yuen', '山中湖・忍野': 'yamanaka hirano oshino ginzan', '西湖・本栖湖': 'nenba saiko shoji motosu hyoketsu', 富士山: 'station komitake summit fujinomiya5', '富士宫・富士市': 'hongu shiraito otodome chaen fujicity yume gotemba', 镰仓: 'kamakura shichiri' }), rank = q => { for (let i = 0; i < AREA.length; i++) { const k = AREA[i][1].split(' ').indexOf(q.id); if (k >= 0) { q.area = AREA[i][0]; return i * 100 + k; } } q.area = '其他'; return 9e3; }, at = new Map(spots.map(q => [q, rank(q)])); spots.sort((a, b) => at.get(a) - at.get(b)); }
   let birth = spots.find(q => q.id === (query.get('at') || stored())) || spots[0] || null;
-  const land2 = to => { body.keys.clear(); body.place(to.x, to.y, to.yaw); if (to.z !== undefined) body.state.pos.z = to.z; view.snap(); }, spawn = () => birth ? land2(birth) : land2(site.spawn);
+  const land2 = to => { body.keys.clear(); body.place(to.x, to.y, to.yaw); if (to.z !== undefined) body.state.pos.z = to.z; else { const at = parts.fujitown?.sights?.all.find(q => Math.hypot(q.x - to.x, q.y - to.y) < q.r); if (at && body.state.pos.z < at.z - 1) body.state.pos.z = colliders.floor(to.x, to.y, at.z + 3.2, 0); } /* 白丝瀑布、冰穴这类挖了坑的景点，地面是模型不是地形，落在模型上 */ view.snap(); }, spawn = () => birth ? land2(birth) : land2(site.spawn);
   // —— 设置页 ——
   const prefs = loadPrefs(), turn = view.turn; view.turn = (x, y) => turn(x * prefs.sense, y * prefs.sense * (prefs.flip ? -1 : 1));
   const apply = (k, v = prefs[k]) => { // v：网址里临时指定的，不写进保存的设置
@@ -155,33 +163,35 @@ async function main() {
   // —— 去别的地方 ——
   // 换地方：先盖一层纸色，底下把那边的树、房子、草摆齐了再揭开
   const veil = work => { stage.classList.add('away'); setTimeout(() => { work(); parts.fujitown?.update(0, wind.time.value, true); tick(0); tick(0); stage.classList.remove('away'); }, 300); };
-  ctx.putHero = land2; const near = to => parts.fujitown?.sights?.ready(to.x, to.y), visit = async to => { gl.domElement.focus(); await near(to); veil(() => { land2(to); fx.emit('visit', { to }); }); };
+  ctx.putHero = land2; const near = to => Promise.all([parts.fujitown?.sights?.ready(to.x, to.y), parts.kamakura?.ready(to.x, to.y)]), visit = async to => { gl.domElement.focus(); await near(to); veil(() => { land2(to); fx.emit('visit', { to }); }); };
   const marks = []; // 选中的出生地在开场那排里标出来，地点页打开时现画
   const setBirth = (to, look = true) => { birth = to; try { localStorage.setItem(KEEP, to.id); } catch { /* 浏览器不让存就只记这一次 */ } for (const m of marks) m(); if (!playing && look) Promise.resolve(near(to)).then(() => veil(() => { introT = 0; spawn(); })); };
   if (spots.length) {
-    const from = $('from'); from.hidden = false; from.append(...spots.map(to => { const b = document.createElement('button'); b.type = 'button'; b.textContent = to.name; b.title = to.note; b.setAttribute('role', 'radio'); b.onclick = () => { if (birth !== to) setBirth(to); }; marks.push(() => { b.setAttribute('aria-checked', String(birth === to)); b.tabIndex = birth === to ? 0 : -1; }); return b; }));
-    from.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); const i = (spots.indexOf(birth) + k + spots.length) % spots.length; setBirth(spots[i]); from.children[i].focus(); });
+    // 地点按地区分组：上面一排选地区，下面一排是这个地区的地点
+    const from = $('from'), tabs = $('area'), areas = [...new Set(spots.map(q => q.area))]; let shownArea = birth?.area || areas[0]; if (areas.length > 1) { tabs.hidden = false; tabs.append(...areas.map(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.onclick = () => { shownArea = a; for (const m of marks) m(); }; marks.push(() => b.setAttribute('aria-pressed', String(shownArea === a))); return b; })); }
+    from.hidden = false; from.append(...spots.map(to => { const b = document.createElement('button'); b.type = 'button'; b.textContent = to.name; b.title = to.note; b.setAttribute('role', 'radio'); b.onclick = () => { if (birth !== to) { shownArea = to.area; setBirth(to); } }; marks.push(() => { b.setAttribute('aria-checked', String(birth === to)); b.hidden = areas.length > 1 && to.area !== shownArea; b.tabIndex = birth === to || birth?.area !== shownArea ? 0 : -1; }); return b; }));
+    from.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); const i = (spots.indexOf(birth) + k + spots.length) % spots.length; shownArea = spots[i].area; setBirth(spots[i]); from.children[i].focus(); });
     for (const m of marks) m();
   }
 
   // —— 每帧 ——
   const flat = new THREE.Vector3(), sunAt = new THREE.Vector3(), fwd = new THREE.Vector3(); let free = null, frameNo = 0, stats = {}, introT = 0, still = false;
   const step = dt => {
-    pad.update(dt); wind.time.value += dt; weather.update(dt); stepMood(dt); parts.boats?.update(dt, wind.time.value); /* 船先走，人再走：不然人总比脚下的甲板慢一帧 */ body.update(settings.isOpen ? 0 : dt, view.view); if (body.state.state === 'ground' && (parts.animals?.push?.(body.state.pos) | parts.wild?.push(body.state.pos) | parts.horses?.push(body.state.pos))) body.settle(); drapes.update(dt, wind.time.value); hud.update(dt); parts.village.update(dt, wind.time.value);
-    parts.hero.update(dt, body.state); parts.story?.update(playing && !settings.isOpen ? dt : 0); parts.storm?.update(dt, wind.time.value); parts.props?.update(dt, wind.time.value); parts.animals?.update(dt, wind.time.value); parts.wild?.update(dt, wind.time.value); parts.gulls?.update(dt, wind.time.value); parts.wreck?.update(); parts.horses?.update(dt, wind.time.value);
-    if (free) { camera.position.set(...free.eye); camera.up.set(0, 0, 1); camera.lookAt(...free.look); if (camera.fov !== free.fov) { camera.fov = free.fov; camera.updateProjectionMatrix(); } }
+    pad.update(dt); wind.time.value += dt; weather.update(dt); stepMood(dt); parts.boats?.update(dt, wind.time.value); parts.ropeway?.update(dt, wind.time.value); /* 船和缆车先走，人再走：不然人总比脚下的甲板慢一帧 */ body.update(settings.isOpen ? 0 : dt, view.view); if (body.state.state === 'ground' && (parts.animals?.push?.(body.state.pos) | parts.wild?.push(body.state.pos) | parts.horses?.push(body.state.pos))) body.settle(); drapes.update(dt, wind.time.value); hud.update(dt); parts.village.update(dt, wind.time.value);
+    parts.hero.update(dt, body.state); parts.story?.update(playing && !settings.isOpen ? dt : 0); parts.storm?.update(dt, wind.time.value); parts.props?.update(dt, wind.time.value); parts.animals?.update(dt, wind.time.value); parts.wild?.update(dt, wind.time.value); parts.gulls?.update(dt, wind.time.value); parts.wreck?.update(); parts.horses?.update(dt, wind.time.value); if (parts.extra) for (const p of parts.extra) p.update?.(dt, wind.time.value);
+    if (free) { camera.position.set(...free.eye); camera.up.set(0, 0, 1); camera.lookAt(...free.look); if (free.roll) camera.rotateZ(free.roll); if (camera.fov !== free.fov) { camera.fov = free.fov; camera.updateProjectionMatrix(); } }
     else if (!playing) { introT += dt; const c = birth?.intro || site.cams.hero, a = Math.sin(introT * .05) * .10, sway = c === site.cams.hero ? 1 : .12; camera.position.set(c.eye[0] + a * 26 * sway, c.eye[1] + a * 10 * sway, c.eye[2] + Math.sin(introT * .07) * .5 * sway); camera.up.set(0, 0, 1); camera.lookAt(...c.look); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } }
     else { const d = view.update(dt, wind.time.value); parts.hero.group.visible = d > .75; }
     parts.hero.peek?.(!free && playing && view.inside);
     camera.updateMatrixWorld(); stepTrail(dt, body.state.pos, body.state.clearance, body.state.speed); water.update(dt); stepLamps(free || !playing ? camera.position : body.state.pos);
-    parts.drive?.update(dt); parts.bus?.update(dt); parts.indoor?.update(dt); parts.onsen?.update(dt, wind.time.value); parts.ginzan?.update(dt, wind.time.value); parts.surf?.update(dt, wind.time.value); parts.deep.update(dt); parts.sealife?.update(dt); parts.fuji?.update(dt, wind.time.value); parts.fujitown?.update(dt, wind.time.value, !!free); parts.sakura?.update(dt, wind.time.value); parts.woods?.update(dt, wind.time.value); parts.sky?.update(dt, wind.time.value); parts.hanabi?.update(dt); parts.fx.update(dt); parts.audio?.update(dt);
+    parts.drive?.update(dt); parts.bus?.update(dt); parts.indoor?.update(dt); parts.onsen?.update(dt, wind.time.value); parts.ginzan?.update(dt, wind.time.value); parts.surf?.update(dt, wind.time.value); parts.deep.update(dt); parts.sealife?.update(dt); parts.fuji?.update(dt, wind.time.value); parts.fujitown?.update(dt, wind.time.value, !!free); parts.sakura?.update(dt, wind.time.value); parts.woods?.update(dt, wind.time.value); parts.sky?.update(dt, wind.time.value); parts.hanabi?.update(dt); parts.fx.update(dt); parts.kamakura?.update(dt); parts.audio?.update(dt);
     camera.getWorldDirection(fwd); flat.copy(fwd).setZ(0); if (flat.lengthSq() < 1e-6) flat.set(1, 0, 0); flat.normalize();
     const agl = camera.position.z - Math.max(terrain.height(camera.position.x, camera.position.y), 0); flora.userData.update(camera, flat, agl);
     // 普通深度远处不够细，海岸线会漏边：离地越高，近裁剪面放得越远，把精度让给远处
     if (!deep) { const n = THREE.MathUtils.clamp(agl * .04, .1, 1); if (Math.abs(n / camera.near - 1) > .05) { camera.near = n; camera.updateProjectionMatrix(); } }
-    sunAt.copy(free || !playing ? camera.position : body.state.pos); if (free || !playing) sunAt.addScaledVector(flat, 14).setZ(terrain.height(sunAt.x, sunAt.y)); sun.update(sunAt, flat, frameNo % 4 === 0); weather.before(sunAt, sun.lights); tracks.update(dt);
+    sunAt.copy(free || !playing ? camera.position : body.state.pos); if (free?.film) sunAt.set(...(free.focus || free.look)); /* 拍片：影子最细的那一圈套在主体身上 */ else if (free || !playing) sunAt.addScaledVector(flat, 14).setZ(terrain.height(sunAt.x, sunAt.y)); sun.update(sunAt, free?.film ? null : flat, !!free?.film || frameNo % 4 === 0); weather.before(sunAt, sun.lights); tracks.update(dt);
   };
-  const draw = () => { gl.info.reset(); updateCloudShade(gl); if (!parts.deep.on) water.renderMirror(frameNo % 2 === 1); parts.deep.before(); frameNo++; gl.setRenderTarget(post.target); // 倒影在单数帧、远处投影在双数帧，免得挤在同一帧
+  const draw = () => { gl.info.reset(); updateCloudShade(gl); if (!parts.deep.on) { if (free?.film) { water.renderMirror(true); if (water.onStreet()) water.renderMirror(true); } else water.renderMirror(frameNo % 2 === 1); } parts.deep.before(); frameNo++; gl.setRenderTarget(post.target); // 倒影在单数帧、远处投影在双数帧，免得挤在同一帧
      gl.render(scene, camera); parts.deep.after(); sun.publish(); weather.after(); stats = { calls: gl.info.render.calls, tris: gl.info.render.triangles }; post.render(null); };
   const tick = dt => { step(dt); draw(); };
   ctx.idle = () => { if (warm.left) warm.step(playing ? 2 : 9); }; // 标题页上多备一些，进去以后每帧只占两毫秒
@@ -207,6 +217,9 @@ async function main() {
     freeze: v => { still = v; }, frame: () => frameNo, size: (w, h) => { fixed = w ? [w, h] : null; resize(); },
     // 固定机位：cam([眼],[看],fov)，不给参数则恢复跟随
     cam: (eye, look, fov = 50) => { free = eye ? { eye, look, fov } : null; for (let i = 0; i < 4; i++) tick(0); return true; },
+    // 宣传片（film.js）逐帧给机位：{ eye, look, fov, roll, focus 影子对着哪, film: true }；给空值恢复跟随
+    rig: f => { free = f; },
+    film: name => import('./film.js').then(m => m.createFilm(window.__roam, name)),
     // 模拟按键走 seconds 秒
     play: (keys, seconds, hz = 60) => { keys.forEach(k => { body.keys.add(k); body.press(k); }); for (let i = 0; i < seconds * hz; i++) step(1 / hz); keys.forEach(k => body.keys.delete(k)); tick(1 / hz); return __roam.state(); },
     bench: (n = 30) => { const c = gl.getContext(), px = new Uint8Array(4); tick(.016); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); const t = performance.now(); let cpu = 0; for (let i = 0; i < n; i++) { const a = performance.now(); step(.016); cpu += performance.now() - a; draw(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); } return { ms: +((performance.now() - t) / n).toFixed(2), stepMs: +(cpu / n).toFixed(2), ...stats, size: [gl.domElement.width, gl.domElement.height] }; },

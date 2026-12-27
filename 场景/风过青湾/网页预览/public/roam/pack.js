@@ -10,11 +10,14 @@ const cache = new Map();
 export function loadPack(name) { if (!cache.has(name)) cache.set(name, read(name)); return cache.get(name); }
 
 const CAPS = { hero: .40, people: .40, sheep: .52, critters: .36, shepherd: .40, rooms: 0, sealife: 0, hero_yukata: .40, letters: .35, horse: .45 }; // 雪天各包能积多少雪，没写的照常盖满
+// 景点里的草地、泥地、柏油、碎石、水泥，还有青苔、树皮、岩石，换成 M17 那套手绘贴图（scripts/m17_ground.py 的 SKINS，平均色和原来一样）：原贴图名 → [新贴图, 一格多少米]
+const SURF = { TEX_M13_Waters_Grass: ['TEX_M17_Turf', 3], TEX_M13_Waters_Earth: ['TEX_M17_Earth', 2.6], TEX_M13_Rail_Asphalt: ['TEX_M17_Tar', 3], TEX_M13_Ways_Road: ['TEX_M17_Tar', 3], TEX_M8_Bath_Gravel: ['TEX_M17_Pebble', 1.6], TEX_M13_Ways_Concrete: ['TEX_M17_Cement', 3], TEX_M8_Bath_Moss: ['TEX_M17_Moss', 1.5], TEX_M8_Bath_Bark: ['TEX_M17_Bark', 1.2], TEX_M4_Woods_Bark: ['TEX_M17_Trunk', 1.2], TEX_M8_Bath_Rock: ['TEX_M17_Cliff', 2.6] };
+const ground2 = spec => { const to = SURF[spec.tex]; return to ? { ...spec, tex: to[0], span: to[1] } : spec; };
 async function read(name) {
   const doc = await (await get(name + '.json', base)).json(), bin = await fetchBin(doc.bin, base);
   if (doc.format !== 'windbay-pack-1') throw new Error('不认识的资产包格式：' + name);
   for (const [k, spec] of Object.entries(doc.materials)) if (name in CAPS) doc.materials[k] = { ...spec, cap: CAPS[name] };
-  for (const [k, spec] of Object.entries(doc.materials)) doc.materials[k] = aged(name, k, spec); // 墙皮、锈、青苔这些使用痕迹（aging.js）
+  for (const [k, spec] of Object.entries(doc.materials)) doc.materials[k] = ground2(aged(name, k, spec)); // 墙皮、锈、青苔这些使用痕迹（aging.js）
   const view = (t, off, n) => new TYPES[t](bin, off, n), mats = {};
   for (const [k, spec] of Object.entries(doc.materials)) mats[k] = k === 'MAT_M8_Snow' ? snowCoat() : paintMaterial({ name: k, ...spec, ...(/(plant|leaf|moss)$/i.test(k) ? { leaf: /Bath_Plant$/.test(k) ? .86 : /moss$/i.test(k) ? .55 : .35 } : {}) }); // 盆栽、爬藤、青苔跟着季节变色；温泉庭院里多是松和竹，常青
   const skins = {};
@@ -34,6 +37,7 @@ async function read(name) {
       g.setIndex(new THREE.BufferAttribute(view(p.it, p.index, p.n), 1)); g.computeBoundingBox(); g.computeBoundingSphere(); g.name = o.name + '/' + p.mat;
       return { geometry: g, material: mats[p.mat], mat: p.mat };
     });
+    if (o.name.startsWith('Flat')) for (const p of parts) { const a = p.geometry.attributes.aAux.array; for (let i = 3; i < a.length; i += 4) a[i] = 255; } /* 钢筋混凝土的楼：剥落出来的底子不一样（aging.js） */
     objects[o.name] = { name: o.name, parts, matrix: new THREE.Matrix4().fromArray(o.matrix), props: o.props || {}, skin: o.skin };
   }
   return { name, doc, objects, materials: mats, skins, cols: doc.cols || [], walks: doc.walks || [], marks: doc.marks || [] };

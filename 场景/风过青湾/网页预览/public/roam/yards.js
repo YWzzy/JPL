@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { light } from './light.js';
 import { loadPack } from './pack.js';
-import { paintMaterial } from './paint.js';
+import { paintMaterial, HQ } from './paint.js';
 import { get } from '../bin.js';
 
 // 城里每栋房子的院子：量一量四周空出多少地，围起来，铺小径、草坪、碎石，种树摆杂物。同一栋每次走近都一样。
@@ -141,7 +141,7 @@ export async function createYards(ctx, houses, roads, street = null) {
   };
 
   // —— 摆东西 ——
-  const pools = new Map(), CAPS = n => /^Weed/.test(n) ? 700 : /_end$/.test(n) ? 320 : size(n)?.w > 1.85 && size(n)?.w < 2.2 && /Wall|Fence|Hedge|Stone/.test(n) ? 460 : 110, REACH = n => /^Weed|Rabbit|Cat|_end$/.test(n) ? 40 : /Stones|Slab/.test(n) ? 60 : /Wall|Fence|Hedge|Gate/.test(n) ? 138 : (size(n)?.h || 1) > 1.5 ? 126 : 68;
+  const pools = new Map(), CAPS = n => (HQ ? 2 : 1) * (/^Weed/.test(n) ? 700 : /_end$/.test(n) ? 320 : size(n)?.w > 1.85 && size(n)?.w < 2.2 && /Wall|Fence|Hedge|Stone/.test(n) ? 460 : 110), REACH = n => (HQ ? 1.15 : 1) * (/^Weed|Rabbit|Cat|_end$/.test(n) ? 40 : /Stones|Slab/.test(n) ? 60 : /Wall|Fence|Hedge|Gate/.test(n) ? 138 : (size(n)?.h || 1) > 1.5 ? 126 : 68);
   // 院子里的树各有各的脾气：枫、梅、柿、杜鹃秋天变色，松、山茶、树篱常青
   const turned = new Map(), leafy = (m, n) => { const p = m.userData.paint; if (!p) return m; const fade = REACH(n); if (!(p.leaf >= 0)) { const id = m.uuid + '@' + fade; if (!turned.has(id)) turned.set(id, paintMaterial({ ...p, name: m.name, fade })); return turned.get(id); } const k = /^(MapleSmall|PlumTree|Persimmon|TrellisGoya)/.test(n) ? 0 : /^(Azalea|Hydrangea|Weed|BedVeg|FernRock)/.test(n) ? .3 : .82, id = m.uuid + k + '@' + fade; if (!turned.has(id)) turned.set(id, paintMaterial({ ...p, leaf: k, fade })); return turned.get(id); };
   const pool = n => { let p = pools.get(n); if (p) return p; const o = O[n], cap = CAPS(n), M = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage), list = []; for (const [src, snow] of [[o, 0], [O[n + '_snow'], 1]]) if (src) for (const q of src.parts) { const m = new THREE.InstancedMesh(q.geometry, leafy(q.material, n), 1); m.instanceMatrix = M; m.name = n + '/' + q.mat; m.count = 0; m.frustumCulled = false; m.castShadow = !snow && (size(n)?.h || 0) > .95 && !/^Weed|_end$/.test(n) && !/Print|Lamp|Metal|Paint|Poly/.test(q.mat); m.layers.set(ctx.NO_MIRROR); m.userData.snow = snow; group.add(m); list.push(m); } p = { cap, M, list, n: 0, winter: SEASON(n) === 1, summer: SEASON(n) === 2, reach: REACH(n) }; pools.set(n, p); return p; };

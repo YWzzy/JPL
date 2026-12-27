@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { fetchBin, get } from '../bin.js';
 import { light, bindLight, lightGLSL } from './light.js';
 import { loadPack } from './pack.js';
-import { DISSOLVE, VINYL } from './paint.js';
+import { DISSOLVE, VINYL, HQ } from './paint.js';
 
 // 行人：18 种打扮，同一副骨架。动作在 Blender 里做好（scripts/m7_folk.py），逐帧的骨骼矩阵存成一张贴图，顶点着色器按帧取出来弯曲网格，几百个人也只是几十次绘制。
 // 走路的帧按走过的路程推进，脚不打滑。沿人行道来往的人会停下来看手机、拍照、两个人站着聊；人走近了会转过头来点头，能搭话。
-const TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), base = new URL('../assets/m4/', import.meta.url), CLOSE = 30, REACH = 170, CAP = 12, FAR = 44;
+const TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), base = new URL('../assets/m4/', import.meta.url), CLOSE = HQ ? 95 : 30, REACH = HQ ? 260 : 170, CAP = HQ ? 40 : 12, FAR = HQ ? 90 : 44;
 const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // where：在哪种路上出现（城里人行道、村里的路）；pace 米/秒；stop 停下来爱做什么；say 搭话时说什么
 const WHO = {
@@ -53,7 +53,7 @@ function give(raw, anim, pack) {
 const WET = { walk: 'walkRain', walkF: 'walkFRain', walkBag: 'walkBagRain', walkOld: 'walkOldRain', walkKid: 'walkKidRain', walkKimono: 'walkKimonoRain', idle: 'idleRain', idlePhone: 'phoneRain', talk: 'talkRain', wave: 'waveRain', bow: 'waveRain', photo: 'idleRain', work: 'idleRain', idleKimono: 'idleKimonoRain', sit: 'sitRain' }, WET_KID = { walkKid: 'walkKidRain', idle: 'idleKidRain', talk: 'idleKidRain', photo: 'idleKidRain', idlePhone: 'idleKidRain', wave: 'idleKidRain', bow: 'idleKidRain' };
 const GUSTY = { walk: 'walkWind', walkF: 'walkFWind', walkBag: 'walkBagWind', walkKid: 'walkKidWind', idle: 'idleWind', idlePhone: 'idleWind', photo: 'idleWind' };
 // 谁带什么：雨衣（几成的人穿）、哪种伞。没写的多数打伞，少数打透明伞，还有几个没带伞、挡着头小跑
-const COAT = { Kid: 1, GrandmaF: 1, FarmerM: 1, HikerM: 1, HikerF: 1, TouristF: .45, StudentF: .35 }, SHADES = ['#2F4A6B', '#2B2E36', '#3D5A48', '#B5483C', '#6B3F5C', '#C79A3C', '#7FA7BE', '#4A4038'], OUTSIDE = new Set(['boats', 'ginzan', 'hanabi', 'story']);
+const COAT = { Kid: 1, GrandmaF: 1, FarmerM: 1, HikerM: 1, HikerF: 1, TouristF: .45, StudentF: .35 }, SHADES = ['#2F4A6B', '#2B2E36', '#3D5A48', '#B5483C', '#6B3F5C', '#C79A3C', '#7FA7BE', '#4A4038'], OUTSIDE = new Set(['boats', 'ginzan', 'hanabi', 'story', 'shores']);
 const TALK = { rain: ['「天气预报说了会下，果然下了。」', '「水洼里能看见整条街，倒过来的。」', '「雨声听久了，会觉得时间变慢。」', '「富士山躲到云后面去了，等雨停了它还在。」', '「踩水洼的时候小心，车过来会溅一身。」'], wind: ['「好大的风！帽子要按住才行。」', '「顶着风走，一步顶两步累。」', '「你有翅膀，这种天飞起来是什么感觉？」', '「晾的衣服全吹到隔壁院子去了。」'] };
 const SOLE = { Kid: 'kid', KimonoF: 'geta', KimonoM: 'geta' }; // 脚印的样式，没写的是普通鞋
 const rainwear = async () => { const [p, a, bin] = await Promise.all([loadPack('rainwear'), get('rainwear-anim.json', base).then(r => r.json()), fetchBin('rainwear-anim.bin', base)]); return { objects: p.objects, clips: a.clips, raw: new Float32Array(bin) }; };

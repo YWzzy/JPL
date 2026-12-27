@@ -44,7 +44,7 @@ export function createGamepad({ stage, body, view, turn, hud, settings, prefs, f
     const to = nearest(items, cur, dx, dy); if (to) go(to); else if (dx < 0) box.querySelector('[role=tab][aria-selected=true]').focus(); else if (dy) page.scrollBy({ top: dy * 130 });
   };
   const flip = by => { const tabs = shown($('settings').querySelectorAll('[role=tab]')), t = tabs[(tabs.findIndex(q => q.getAttribute('aria-selected') === 'true') + by + tabs.length) % tabs.length]; t.click(); t.focus(); };
-  const pick = (dx, dy) => { const all = shown($('from').children), i = all.findIndex(b => b.getAttribute('aria-checked') === 'true'); if (i < 0) return; const to = nearest(all, all[i], dx, dy) || (dx ? all[(i + dx + all.length) % all.length] : null); if (to) { to.click(); to.focus(); } };
+  const pick = (dx, dy) => { const all = shown($('from').children), i = all.findIndex(b => b.getAttribute('aria-checked') === 'true'); if (i < 0) return; const to = nearest(all, all[i], dx, dy) || (dx ? all[(i + dx + all.length) % all.length] : null); if (to) { to.click(); to.focus(); } else if (dy) { const areas = shown($('area').children), j = areas.findIndex(b => b.getAttribute('aria-pressed') === 'true'), go = areas[j + dy]; if (go) { go.click(); const first = shown($('from').children)[0]; first?.click(); first?.focus(); } } };
 
   // 每种场合里各个键做什么；没写的键不做事
   const MENU = {

@@ -15,6 +15,7 @@ export function makeBody({ terrain, colliders, fx, wind, swell = () => 0 }) {
   const f0 = terrain.fuji, home = { x: 0, y: 0 }, rim = (x, y) => {
     let d = Math.hypot(x, y) - EDGE; home.x = -x; home.y = -y; const nearer = (e, hx, hy) => { if (e < d) { d = e; home.x = hx; home.y = hy; } };
     if (f0 && d > 0) { const qx = clamp(x, f0.x0, f0.x0 + f0.size - 420), qy = clamp(y, f0.y0 + 420, f0.y0 + f0.size - 420), e = Math.hypot(x - qx, y - qy), [sx, sy] = f0.summit, t = clamp((x * sx + y * sy) / (sx * sx + sy * sy), 0, 1); nearer(e || -1, qx - x, qy - y); nearer(Math.hypot(x - sx * t, y - sy * t) - 1500, sx * t - x, sy * t - y); }
+    for (const { a, b, r } of terrain.lanes || []) { if (d <= 0) break; const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey), 0, 1), qx = a[0] + ex * t, qy = a[1] + ey * t; nearer(Math.hypot(x - qx, y - qy) - r, qx - x, qy - y); } // 飞去镰仓的走廊
     return d;
   };
   // 摇杆（触屏、手柄）：有它的时候方向是连续的，不只八个方向。走、游、骑马前后左右都连续；飞、开车、冲浪只有左右连续，前后仍看按键。gas：手柄扳机踩了几成，正的是油门
