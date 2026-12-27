@@ -24,6 +24,16 @@
 | 实时三维 | http://127.0.0.1:5183/ |
 | 乘风飞行 | http://127.0.0.1:5183/fly.html |
 
+## 网上直接打开
+
+推到 `develop` 或 `main` 后，GitHub Actions 会把漫游页发到 GitHub Pages：
+
+**https://ywzzy.github.io/JPL/**
+
+需要 Chrome / Edge 92、Firefox 113、Safari 16.4 以上（WebGL 2）。首次打开要下载大约 600 MB 资源，等标题页出现「走进山谷」再点进去。
+
+仓库设置里 Pages 的来源选 **GitHub Actions**。发布内容就是 `场景/风过青湾/网页预览/public/`，首页用漫游页。
+
 服务只绑定 `127.0.0.1`，仅本机可访问。不用脚本时，也可以手动运行：
 
 ```bash
